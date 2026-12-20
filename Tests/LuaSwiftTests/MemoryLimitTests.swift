@@ -195,11 +195,11 @@ final class MemoryLimitTests: XCTestCase {
 
         // Creating array of 100 elements (800 bytes) should fail
         XCTAssertThrowsError(try engine.run("luaswift.array.zeros({100})")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError, got \(error)")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"), "Error: \(message)")
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"), "Error: \(failure.message)")
         }
     }
 
@@ -222,11 +222,11 @@ final class MemoryLimitTests: XCTestCase {
         try ArrayModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.array.ones({100})")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError, got \(error)")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -235,11 +235,11 @@ final class MemoryLimitTests: XCTestCase {
         try ArrayModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.array.full({100}, 3.14)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -248,11 +248,11 @@ final class MemoryLimitTests: XCTestCase {
         try ArrayModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.array.linspace(0, 1, 100)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -261,11 +261,11 @@ final class MemoryLimitTests: XCTestCase {
         try ArrayModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.array.random.rand({100})")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -275,11 +275,11 @@ final class MemoryLimitTests: XCTestCase {
         try ArrayModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.array.eye(10)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
     #endif  // LUASWIFT_ARRAYSWIFT
@@ -292,11 +292,11 @@ final class MemoryLimitTests: XCTestCase {
         try LinAlgModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.linalg.zeros(10, 10)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError, got \(error)")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -305,11 +305,11 @@ final class MemoryLimitTests: XCTestCase {
         try LinAlgModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.linalg.ones(10, 10)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -318,11 +318,11 @@ final class MemoryLimitTests: XCTestCase {
         try LinAlgModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.linalg.eye(10)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -335,11 +335,11 @@ final class MemoryLimitTests: XCTestCase {
             local v = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20}
             luaswift.linalg.diag(v)
         """)) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 
@@ -348,11 +348,11 @@ final class MemoryLimitTests: XCTestCase {
         try LinAlgModule.install(in: engine)
 
         XCTAssertThrowsError(try engine.run("luaswift.linalg.linspace(0, 1, 100)")) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
     #endif  // LUASWIFT_NUMERICSWIFT
@@ -379,11 +379,11 @@ final class MemoryLimitTests: XCTestCase {
         XCTAssertThrowsError(try engine.run("""
             luaswift.array.zeros({10})  -- Would exceed 200 byte limit
         """)) { error in
-            guard case LuaError.runtimeError(let message) = error else {
-                XCTFail("Expected runtimeError")
+            guard case LuaError.runtimeFailure(let failure) = error else {
+                XCTFail("Expected runtimeFailure, got \(error)")
                 return
             }
-            XCTAssertTrue(message.contains("Memory limit exceeded"))
+            XCTAssertTrue(failure.message.contains("Memory limit exceeded"))
         }
     }
 

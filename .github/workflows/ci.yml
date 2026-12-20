@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
     # Allow manual trigger
 
+# The macOS jobs use the Swift toolchain of the runner's Xcode. Another toolchain
+# cannot build against that Xcode's SDK (#36).
 jobs:
   # Generate test matrices from centralized configuration
   setup-matrix:
@@ -105,9 +107,6 @@ jobs:
             fi
           done
 
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2
-
       - name: Build
         env:
           LUASWIFT_INCLUDE_NUMERICSWIFT: ${{ matrix.numericswift }}
@@ -144,9 +143,6 @@ jobs:
             echo "Cloning $name from $repo..."
             git clone --depth 1 "$repo" "../$name"
           done
-
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2
 
       - name: Build with ${{ matrix.name }}
         env:
@@ -190,9 +186,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2
-
       - name: Build with ${{ matrix.name }}
         env:
           # The matrix supplies the env var name and the non-default value to
@@ -223,9 +216,6 @@ jobs:
     name: "Docs: DocC build"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2
 
       - name: Generate DocC documentation
         # swift-docc-plugin is a package dependency (see Package.swift); this
@@ -286,9 +276,6 @@ jobs:
           git clone --depth 1 https://github.com/ChrisGVE/NumericSwift.git ../NumericSwift
           git clone --depth 1 https://github.com/ChrisGVE/ArraySwift.git ../ArraySwift
           git clone --depth 1 https://github.com/ChrisGVE/PlotSwift.git ../PlotSwift
-
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2
 
       - name: Run benchmarks (report-only)
         continue-on-error: true

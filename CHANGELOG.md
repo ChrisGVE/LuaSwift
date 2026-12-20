@@ -39,8 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A unary minus after another operator, as in `mathexpr.eval("2 * -3")`, is now
   applied before that operator. An operator that parses but has no evaluation,
   such as `%`, raises an error (#31).
-- The package no longer ships a resource bundle (`LuaSwift_LuaSwift.bundle`),
-  because the Lua modules it held are now part of the binary (#33).
+- The library no longer needs its resource bundle (`LuaSwift_LuaSwift.bundle`),
+  because the Lua modules it held are now part of the binary. `swift build` does
+  not create it any more; Xcode still does, and nothing reads it (#33).
 
 ## [1.12.4] - 2026-06-10
 

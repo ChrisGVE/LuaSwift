@@ -94,7 +94,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
     /// Euler's totient function φ(n): count of integers 1 ≤ k ≤ n coprime to n
     private static let eulerPhiCallback: ([LuaValue]) -> LuaValue = { args in
         guard let n = args.first?.intValue,
-              let result = NumericSwift.eulerPhi(n) else {
+              let result = NumberTheory.eulerPhi(n) else {
             return .nil
         }
         return .number(Double(result))
@@ -106,7 +106,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
             return .nil
         }
         let k = args.count > 1 ? (args[1].intValue ?? 1) : 1
-        guard let result = NumericSwift.divisorSigma(n, k: k) else {
+        guard let result = NumberTheory.divisorSigma(n, k: k) else {
             return .nil
         }
         return .number(result)
@@ -117,7 +117,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
     /// μ(n) = 0 if n has a squared prime factor
     private static let mobiusCallback: ([LuaValue]) -> LuaValue = { args in
         guard let n = args.first?.intValue,
-              let result = NumericSwift.mobius(n) else {
+              let result = NumberTheory.mobius(n) else {
             return .nil
         }
         return .number(Double(result))
@@ -127,7 +127,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
     /// where Ω(n) is the number of prime factors with multiplicity
     private static let liouvilleCallback: ([LuaValue]) -> LuaValue = { args in
         guard let n = args.first?.intValue,
-              let result = NumericSwift.liouville(n) else {
+              let result = NumberTheory.liouville(n) else {
             return .nil
         }
         return .number(Double(result))
@@ -136,7 +136,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
     /// Carmichael function λ(n): smallest positive m such that a^m ≡ 1 (mod n) for all a coprime to n
     private static let carmichaelCallback: ([LuaValue]) -> LuaValue = { args in
         guard let n = args.first?.intValue,
-              let result = NumericSwift.carmichael(n) else {
+              let result = NumberTheory.carmichael(n) else {
             return .nil
         }
         return .number(Double(result))
@@ -147,7 +147,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
         guard let x = args.first?.numberValue else {
             return .number(0)
         }
-        return .number(NumericSwift.chebyshevTheta(x))
+        return .number(NumberTheory.chebyshevTheta(x))
     }
 
     /// Chebyshev psi function ψ(x) = Σ Λ(n) for n ≤ x
@@ -156,7 +156,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
         guard let x = args.first?.numberValue else {
             return .number(0)
         }
-        return .number(NumericSwift.chebyshevPsi(x))
+        return .number(NumberTheory.chebyshevPsi(x))
     }
 
     /// Von Mangoldt function callback
@@ -164,7 +164,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
         guard let n = args.first?.intValue else {
             return .nil
         }
-        return .number(NumericSwift.vonMangoldt(n))
+        return .number(NumberTheory.vonMangoldt(n))
     }
 
     /// Prime counting function π(x): number of primes ≤ x
@@ -172,7 +172,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
         guard let x = args.first?.numberValue else {
             return .number(0)
         }
-        return .number(Double(NumericSwift.primePi(x)))
+        return .number(Double(NumberTheory.primePi(x)))
     }
 
     /// Primality test callback
@@ -180,7 +180,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
         guard let n = args.first?.intValue else {
             return .nil
         }
-        return .bool(NumericSwift.isPrime(n))
+        return .bool(NumberTheory.isPrime(n))
     }
 
     /// Prime factorization callback
@@ -189,7 +189,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
             return .nil
         }
 
-        let factors = NumericSwift.primeFactors(n)
+        let factors = NumberTheory.primeFactors(n)
         var result: [String: LuaValue] = [:]
 
         for (prime, exp) in factors {
@@ -205,7 +205,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
             return .array([])
         }
 
-        let primes = NumericSwift.primesUpTo(n)
+        let primes = NumberTheory.primesUpTo(n)
         return .array(primes.map { .number(Double($0)) })
     }
 
@@ -216,7 +216,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
               let b = args[1].intValue else {
             return .nil
         }
-        return .number(Double(NumericSwift.gcd(a, b)))
+        return .number(Double(NumberTheory.gcd(a, b)))
     }
 
     /// LCM callback
@@ -226,7 +226,7 @@ public struct NumberTheoryModule: LuaSwiftModule {
               let b = args[1].intValue else {
             return .nil
         }
-        return .number(Double(NumericSwift.lcm(a, b)))
+        return .number(Double(NumberTheory.lcm(a, b)))
     }
 
     // MARK: - Lua Wrapper

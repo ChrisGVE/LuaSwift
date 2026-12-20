@@ -524,6 +524,20 @@ public struct LinAlgModule: LuaSwiftModule {
         }
     }
 
+    /// Rethrow a NumericSwift error as a callback error a script can read.
+    ///
+    /// `LinAlgError` has no description, so it would reach Lua as "The operation
+    /// couldn't be completed". Only the calls that can still fail on their values
+    /// need this: every callback checks the shapes of its arguments first.
+    private static func withReadableError<T>(_ function: String, _ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch LinAlg.LinAlgError.invalidParameter(let reason),
+                LinAlg.LinAlgError.dimensionMismatch(let reason) {
+            throw LuaError.callbackError("\(function): \(reason)")
+        }
+    }
+
     // MARK: - LuaValue <-> LinAlg.Matrix Conversion
 
     private static func createMatrixTable(rows: Int, cols: Int, data: [Double]) -> LuaValue {
@@ -813,7 +827,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.range: step cannot be zero")
         }
 
-        let m = LinAlg.arange(start, stop, step)
+        let m = try LinAlg.arange(start, stop, step)
         return createMatrixTableFrom(m)
     }
 
@@ -830,7 +844,7 @@ public struct LinAlgModule: LuaSwiftModule {
         }
 
         try trackMatrixAllocation(count: n)
-        let m = LinAlg.linspace(start, stop, n)
+        let m = try LinAlg.linspace(start, stop, n)
         return createMatrixTableFrom(m)
     }
 
@@ -1113,7 +1127,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.det: matrix must be square")
         }
 
-        return .number(LinAlg.det(m))
+        return try .number(LinAlg.det(m))
     }
 
     private static func invCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -1127,7 +1141,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.inv: matrix must be square")
         }
 
-        guard let result = LinAlg.inv(m) else {
+        guard let result = try LinAlg.inv(m) else {
             throw LuaError.callbackError("linalg.inv: matrix is singular")
         }
 
@@ -1145,7 +1159,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.trace: matrix must be square")
         }
 
-        return .number(LinAlg.trace(m))
+        return try .number(LinAlg.trace(m))
     }
 
     private static func normCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -1156,9 +1170,8 @@ public struct LinAlgModule: LuaSwiftModule {
         let m = try extractMatrix(arg)
 
         // Resolve the order argument. A number is passed through; the string
-        // "fro"/"frobenius" selects the Frobenius norm. NumericSwift computes
-        // the Frobenius norm for any matrix order other than 1 or infinity, and
-        // for a vector the 2-norm equals the Frobenius norm, so "fro" maps to 2.
+        // "fro"/"frobenius" selects the Frobenius norm, which is the 2-norm of a
+        // vector and the default norm of a matrix, so "fro" maps to 2.
         // Unknown string orders are rejected rather than silently treated as 2.
         let p: Double
         if args.count > 1 {
@@ -1183,6 +1196,11 @@ public struct LinAlgModule: LuaSwiftModule {
             p = 2
         }
 
+        // For a matrix, every order other than 1 and infinity is the Frobenius
+        // norm; LinAlg.norm would give the spectral norm for order 2.
+        if m.cols > 1 && p != 1 && p != .infinity {
+            return .number(LinAlg.frobeniusNorm(m))
+        }
         return .number(LinAlg.norm(m, p))
     }
 
@@ -1212,7 +1230,11 @@ public struct LinAlgModule: LuaSwiftModule {
         let m = try extractMatrix(arg)
         let rcond = args.count > 1 ? (args[1].numberValue ?? 1e-15) : 1e-15
 
-        return createMatrixTableFrom(LinAlg.pinv(m, rcond: rcond))
+        guard let result = LinAlg.pinv(m, rcond: rcond) else {
+            throw LuaError.callbackError("linalg.pinv: computation failed")
+        }
+
+        return createMatrixTableFrom(result)
     }
 
     // MARK: - Decompositions
@@ -1228,7 +1250,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.lu: matrix must be square")
         }
 
-        let (L, U, P) = LinAlg.lu(m)
+        let (L, U, P) = try LinAlg.lu(m)
         return .array([
             createMatrixTableFrom(L),
             createMatrixTableFrom(U),
@@ -1258,7 +1280,9 @@ public struct LinAlgModule: LuaSwiftModule {
         let m = try extractMatrix(arg)
         let return1D = args.count > 1 && (args[1].boolValue ?? false)
 
-        let (s, U, Vt) = LinAlg.svd(m)
+        guard let (s, U, Vt) = LinAlg.svd(m) else {
+            throw LuaError.callbackError("linalg.svd: computation failed")
+        }
 
         let sValue: LuaValue
         if return1D {
@@ -1292,7 +1316,9 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.eig: matrix must be square")
         }
 
-        let (values, imagParts, vectors) = LinAlg.eig(m)
+        guard let (values, imagParts, vectors) = try LinAlg.eig(m) else {
+            throw LuaError.callbackError("linalg.eig: computation failed")
+        }
 
         // Check for complex eigenvalues
         let hasComplex = imagParts.contains { abs($0) > 1e-14 }
@@ -1321,7 +1347,9 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.eigvals: matrix must be square")
         }
 
-        let (real, imag) = LinAlg.eigvals(m)
+        guard let (real, imag) = try LinAlg.eigvals(m) else {
+            throw LuaError.callbackError("linalg.eigvals: computation failed")
+        }
 
         // Check for complex eigenvalues
         let hasComplex = imag.contains { abs($0) > 1e-14 }
@@ -1344,7 +1372,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.chol: matrix must be square")
         }
 
-        guard let result = LinAlg.cholesky(m) else {
+        guard let result = try LinAlg.cholesky(m) else {
             throw LuaError.callbackError("linalg.chol: matrix is not positive definite")
         }
 
@@ -1369,7 +1397,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.solve: A and b must have compatible dimensions")
         }
 
-        guard let result = LinAlg.solve(A, b) else {
+        guard let result = try LinAlg.solve(A, b) else {
             throw LuaError.callbackError("linalg.solve: system is singular or computation failed")
         }
 
@@ -1388,7 +1416,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.lstsq: A and b must have compatible dimensions")
         }
 
-        guard let result = LinAlg.lstsq(A, b) else {
+        guard let result = try LinAlg.lstsq(A, b) else {
             throw LuaError.callbackError("linalg.lstsq: computation failed")
         }
 
@@ -1413,7 +1441,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.csolve: A and b must have compatible dimensions")
         }
 
-        guard let result = LinAlg.csolve(A, b) else {
+        guard let result = try LinAlg.csolve(A, b) else {
             throw LuaError.callbackError("linalg.csolve: system is singular or computation failed")
         }
 
@@ -1448,7 +1476,7 @@ public struct LinAlgModule: LuaSwiftModule {
 
         let m = try extractComplexMatrixForCeig(arg)
 
-        guard let (values, vectors) = LinAlg.ceig(m) else {
+        guard let (values, vectors) = try LinAlg.ceig(m) else {
             throw LuaError.callbackError("linalg.ceig: computation failed")
         }
 
@@ -1465,7 +1493,7 @@ public struct LinAlgModule: LuaSwiftModule {
 
         let m = try extractComplexMatrixForCeig(arg)
 
-        guard let result = LinAlg.ceigvals(m) else {
+        guard let result = try LinAlg.ceigvals(m) else {
             throw LuaError.callbackError("linalg.ceigvals: computation failed")
         }
 
@@ -1479,7 +1507,7 @@ public struct LinAlgModule: LuaSwiftModule {
 
         let m = try extractComplexMatrixForCeig(arg)
 
-        guard let (re, im) = LinAlg.cdet(m) else {
+        guard let (re, im) = try LinAlg.cdet(m) else {
             return .table(["re": .number(0), "im": .number(0)])
         }
 
@@ -1493,7 +1521,7 @@ public struct LinAlgModule: LuaSwiftModule {
 
         let m = try extractComplexMatrixForCeig(arg)
 
-        guard let result = LinAlg.cinv(m) else {
+        guard let result = try LinAlg.cinv(m) else {
             throw LuaError.callbackError("linalg.cinv: matrix is singular")
         }
 
@@ -1530,7 +1558,7 @@ public struct LinAlgModule: LuaSwiftModule {
             }
         }
 
-        guard let result = LinAlg.solveTriangular(A, b, lower: lower, trans: trans) else {
+        guard let result = try LinAlg.solveTriangular(A, b, lower: lower, trans: trans) else {
             throw LuaError.callbackError("linalg.solve_triangular: system is singular or computation failed")
         }
 
@@ -1553,7 +1581,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.cho_solve: L and b must have compatible dimensions")
         }
 
-        guard let result = LinAlg.choSolve(L, b) else {
+        guard let result = try LinAlg.choSolve(L, b) else {
             throw LuaError.callbackError("linalg.cho_solve: computation failed")
         }
 
@@ -1582,7 +1610,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.lu_solve: dimensions must be compatible with b")
         }
 
-        let result = LinAlg.luSolve(L, U, P, b)
+        let result = try withReadableError("linalg.lu_solve") { try LinAlg.luSolve(L, U, P, b) }
         return createMatrixTableFrom(result)
     }
 
@@ -1599,7 +1627,11 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.expm: matrix must be square")
         }
 
-        return createMatrixTableFrom(LinAlg.expm(m))
+        guard m.data.allSatisfy(\.isFinite) else {
+            throw LuaError.callbackError("linalg.expm: matrix elements must be finite")
+        }
+
+        return createMatrixTableFrom(try withReadableError("linalg.expm") { try LinAlg.expm(m) })
     }
 
     private static func logmCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -1613,7 +1645,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.logm: matrix must be square")
         }
 
-        guard let result = LinAlg.logm(m) else {
+        guard let result = try LinAlg.logm(m) else {
             throw LuaError.callbackError("linalg.logm: matrix has non-positive eigenvalues, logarithm undefined")
         }
 
@@ -1631,7 +1663,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.sqrtm: matrix must be square")
         }
 
-        guard let result = LinAlg.sqrtm(m) else {
+        guard let result = try LinAlg.sqrtm(m) else {
             throw LuaError.callbackError("linalg.sqrtm: matrix has negative eigenvalues, real square root undefined")
         }
 
@@ -1677,7 +1709,7 @@ public struct LinAlgModule: LuaSwiftModule {
             throw LuaError.callbackError("linalg.funm: unsupported function '\(funcName)'. Use: sin, cos, exp, log, sqrt, sinh, cosh, tanh, abs")
         }
 
-        guard let result = LinAlg.funm(m, matrixFunc) else {
+        guard let result = try LinAlg.funm(m, matrixFunc) else {
             throw LuaError.callbackError("linalg.funm: function application failed (check eigenvalue constraints)")
         }
 

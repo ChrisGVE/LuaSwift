@@ -775,7 +775,7 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's Graham scan implementation
-        let hull = convexHull2D(points)
+        let hull = Geometry.convexHull2D(points)
         return .array(hull.map { vec2ToLua($0) })
     }
 
@@ -793,7 +793,7 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         guard polygon.count >= 3 else { return .bool(false) }
-        return .bool(pointInPolygon(point, polygon))
+        return .bool(Geometry.pointInPolygon(point, polygon))
     }
 
     /// Line-line intersection via NumericSwift
@@ -804,7 +804,7 @@ public struct GeometryModule: LuaSwiftModule {
               let p1 = extractVec2(l1[0]), let p2 = extractVec2(l1[1]),
               let p3 = extractVec2(l2[0]), let p4 = extractVec2(l2[1]) else { return .nil }
 
-        guard let intersection = lineIntersection2D(p1: p1, p2: p2, p3: p3, p4: p4) else {
+        guard let intersection = Geometry.lineIntersection2D(p1: p1, p2: p2, p3: p3, p4: p4) else {
             return .nil
         }
         return vec2ToLua(intersection)
@@ -817,7 +817,7 @@ public struct GeometryModule: LuaSwiftModule {
               let p2 = extractVec2(args[1]),
               let p3 = extractVec2(args[2]) else { return .nil }
 
-        return .number(triangleArea2D(p1, p2, p3))
+        return .number(Geometry.triangleArea2D(p1, p2, p3))
     }
 
     /// Centroid calculation via NumericSwift
@@ -832,7 +832,7 @@ public struct GeometryModule: LuaSwiftModule {
                     points.append(v)
                 }
             }
-            guard let result = centroid3D(points) else { return .nil }
+            guard let result = Geometry.centroid3D(points) else { return .nil }
             return vec3ToLua(result)
         }
 
@@ -844,7 +844,7 @@ public struct GeometryModule: LuaSwiftModule {
                     points.append(v)
                 }
             }
-            guard let result = centroid2D(points) else { return .nil }
+            guard let result = Geometry.centroid2D(points) else { return .nil }
             return vec2ToLua(result)
         }
 
@@ -858,7 +858,7 @@ public struct GeometryModule: LuaSwiftModule {
               let p2 = extractVec2(args[1]),
               let p3 = extractVec2(args[2]) else { return .nil }
 
-        guard let result = circleFrom3Points(p1, p2, p3) else {
+        guard let result = Geometry.circleFrom3Points(p1, p2, p3) else {
             return .nil
         }
 
@@ -973,7 +973,7 @@ public struct GeometryModule: LuaSwiftModule {
               let p3 = extractVec3(args[2]),
               let p4 = extractVec3(args[3]) else { return .nil }
 
-        guard let result = sphereFrom4Points(p1, p2, p3, p4) else {
+        guard let result = Geometry.sphereFrom4Points(p1, p2, p3, p4) else {
             return .nil
         }
 
@@ -1020,7 +1020,7 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's cubic spline implementation
-        guard let result = cubicSplineCoeffs(points: points) else {
+        guard let result = Geometry.cubicSplineCoeffs(points: points) else {
             throw LuaError.callbackError("cubic_spline: computation failed")
         }
 
@@ -1064,7 +1064,7 @@ public struct GeometryModule: LuaSwiftModule {
                     points3D.append(v)
                 }
             }
-            let result = bsplineEvaluate3D(controlPoints: points3D, degree: degree, t: t, knots: knots)
+            let result = Geometry.bsplineEvaluate3D(controlPoints: points3D, degree: degree, t: t, knots: knots)
             return vec3ToLua(result)
         } else {
             var points2D: [Vec2] = []
@@ -1073,7 +1073,7 @@ public struct GeometryModule: LuaSwiftModule {
                     points2D.append(v)
                 }
             }
-            let result = bsplineEvaluate(controlPoints: points2D, degree: degree, t: t, knots: knots)
+            let result = Geometry.bsplineEvaluate(controlPoints: points2D, degree: degree, t: t, knots: knots)
             return vec2ToLua(result)
         }
     }
@@ -1093,7 +1093,7 @@ public struct GeometryModule: LuaSwiftModule {
             return .number(0.0)
         }
 
-        return .number(bsplineBasis(i: i, degree: p, t: t, knots: knots))
+        return .number(Geometry.bsplineBasis(i: i, degree: p, t: t, knots: knots))
     }
 
     /// Generate uniform knot vector for B-spline via NumericSwift
@@ -1104,7 +1104,7 @@ public struct GeometryModule: LuaSwiftModule {
             throw LuaError.callbackError("bspline_uniform_knots requires (n, p)")
         }
 
-        let knots = bsplineUniformKnots(n: n, degree: p)
+        let knots = Geometry.bsplineUniformKnots(n: n, degree: p)
         return .array(knots.map { .number($0) })
     }
 
@@ -1138,7 +1138,7 @@ public struct GeometryModule: LuaSwiftModule {
                     points3D.append(v)
                 }
             }
-            let result = bsplineDerivativeOrder3D(controlPoints: points3D, degree: degree, t: t, knots: knots, order: order)
+            let result = Geometry.bsplineDerivativeOrder3D(controlPoints: points3D, degree: degree, t: t, knots: knots, order: order)
             return vec3ToLua(result)
         } else {
             var points2D: [Vec2] = []
@@ -1147,7 +1147,7 @@ public struct GeometryModule: LuaSwiftModule {
                     points2D.append(v)
                 }
             }
-            let result = bsplineDerivativeOrder(controlPoints: points2D, degree: degree, t: t, knots: knots, order: order)
+            let result = Geometry.bsplineDerivativeOrder(controlPoints: points2D, degree: degree, t: t, knots: knots, order: order)
             return vec2ToLua(result)
         }
     }
@@ -1176,8 +1176,8 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's circle fit
-        guard let result = circleFitAlgebraic(points) else {
-            return .nil
+        guard let result = Geometry.circleFitAlgebraic(points), !result.residuals.isEmpty else {
+            return .nil // Collinear points: no fit, or a placeholder without residuals
         }
 
         // Compute RMSE from residuals
@@ -1215,8 +1215,8 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's Taubin circle fit
-        guard let result = circleFitTaubin(points) else {
-            return .nil
+        guard let result = Geometry.circleFitTaubin(points), !result.residuals.isEmpty else {
+            return .nil // Collinear points: no fit, or a placeholder without residuals
         }
 
         // Compute RMSE from residuals
@@ -1319,7 +1319,7 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's ellipse fit implementation
-        guard let result = ellipseFitDirect(points: points) else {
+        guard let result = Geometry.ellipseFitDirect(points: points) else {
             return .nil
         }
 
@@ -1357,7 +1357,7 @@ public struct GeometryModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's sphere fit implementation
-        guard let result = sphereFitAlgebraic(points) else {
+        guard let result = Geometry.sphereFitAlgebraic(points) else {
             return .nil
         }
 
@@ -1428,7 +1428,7 @@ public struct GeometryModule: LuaSwiftModule {
 
         // Call NumericSwift bsplineFit
         if is3D {
-            guard let result = bsplineFit3D(points: points3D, degree: degree,
+            guard let result = Geometry.bsplineFit3D(points: points3D, degree: degree,
                                             numControlPoints: nControl,
                                             parameterization: parameterization) else {
                 throw LuaError.callbackError("bspline_fit: fitting failed")
@@ -1444,7 +1444,7 @@ public struct GeometryModule: LuaSwiftModule {
                 "parameters": .array(result.parameters.map { .number($0) })
             ])
         } else {
-            guard let result = bsplineFit(points: points2D, degree: degree,
+            guard let result = Geometry.bsplineFit(points: points2D, degree: degree,
                                           numControlPoints: nControl,
                                           parameterization: parameterization) else {
                 throw LuaError.callbackError("bspline_fit: fitting failed")

@@ -176,7 +176,7 @@ jobs:
   #
   # Note: the LUASWIFT_INCLUDE_THALES opt-in build is currently disabled
   # (issue #18) and is intentionally excluded until the upstream API stabilises.
-  # NumericSwift (#8) builds again as of NumericSwift 0.2.1 and is exercised in
+  # NumericSwift (#8, held to 0.3.x since #31) is exercised in
   # the test-lua-versions matrix above.
   test-toggles:
     runs-on: macos-latest

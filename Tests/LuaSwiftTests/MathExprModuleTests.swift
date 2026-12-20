@@ -370,6 +370,34 @@ final class MathExprModuleTests: XCTestCase {
         XCTAssertEqual(result.numberValue, -5)
     }
 
+    func testUnaryMinusWithOtherOperators() throws {
+        let cases: [(expression: String, expected: Double)] = [
+            ("2 * -3", -6), ("-2^2", -4), ("(-2)^2", 4), ("5 - -3", 8), ("--4", 4),
+        ]
+        for (expression, expected) in cases {
+            let result = try engine.evaluate("""
+                local mathexpr = require("luaswift.mathexpr")
+                return {mathexpr.eval("\(expression)"), mathexpr.compile("\(expression)")({})}
+            """)
+            let values = try XCTUnwrap(result.arrayValue, expression)
+            XCTAssertEqual(values[0].numberValue, expected, expression)
+            XCTAssertEqual(values[1].numberValue, expected, expression)
+        }
+    }
+
+    /// `%` parses, but has no evaluation: it must raise, not give nil.
+    func testEvalUnsupportedOperatorRaises() throws {
+        for call in ["eval", "solve"] {
+            let result = try engine.evaluate("""
+                local mathexpr = require("luaswift.mathexpr")
+                local ok, err = pcall(mathexpr.\(call), "7 % 2")
+                return tostring(ok) .. " " .. tostring(err)
+            """)
+            XCTAssertTrue(
+                try XCTUnwrap(result.stringValue).contains("unsupported operator: %"), call)
+        }
+    }
+
     func testEvalUnaryMinus() throws {
         let result = try engine.evaluate("""
             local mathexpr = require("luaswift.mathexpr")

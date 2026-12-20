@@ -202,7 +202,7 @@ public struct ClusterModule: LuaSwiftModule {
         let initMethod = options["init"]?.stringValue ?? "k-means++"
 
         // Use NumericSwift's kmeans implementation
-        let result = kmeans(
+        let result = Cluster.kmeans(
             data,
             k: k,
             maxIterations: maxIter,
@@ -254,7 +254,7 @@ public struct ClusterModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's hierarchical clustering
-        let result = hierarchicalClustering(
+        let result = Cluster.hierarchicalClustering(
             data,
             linkage: linkage,
             nClusters: nClusters,
@@ -305,7 +305,7 @@ public struct ClusterModule: LuaSwiftModule {
         let minSamples = options["min_samples"]?.numberValue.map { Int($0) } ?? 5
 
         // Use NumericSwift's DBSCAN implementation
-        let result = dbscan(data, eps: eps, minSamples: minSamples)
+        let result = Cluster.dbscan(data, eps: eps, minSamples: minSamples)
 
         // Convert labels: NumericSwift uses -1 for noise, 0+ for clusters
         // Lua API expects -1 for noise, 1+ for clusters
@@ -342,7 +342,7 @@ public struct ClusterModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's silhouette score implementation
-        let score = silhouetteScore(data, labels: swiftLabels)
+        let score = Cluster.silhouetteScore(data, labels: swiftLabels)
         return .number(score)
     }
 
@@ -363,7 +363,7 @@ public struct ClusterModule: LuaSwiftModule {
         let maxK = args.count >= 2 ? (args[1].numberValue.map { Int($0) } ?? 10) : 10
 
         // Use NumericSwift's elbow method implementation
-        let result = elbowMethod(data, maxK: maxK)
+        let result = Cluster.elbowMethod(data, maxK: maxK)
 
         return .table([
             "inertias": .array(result.inertias.map { .number($0) }),

@@ -66,6 +66,15 @@ public struct MathExprModule: LuaSwiftModule {
             return .table(["type": .string("constant"), "name": .string(constName)])
         case .variable(let name):
             return .table(["type": .string("variable"), "name": .string(name)])
+        case .unary(.neg, let operand):
+            // The Lua tree walkers (evaluation, equation solving, steps) know
+            // negation as `0 - x`; only hand-built trees carry a "unary" node.
+            return .table([
+                "type": .string("binop"),
+                "op": .string("-"),
+                "left": .table(["type": .string("number"), "value": .number(0)]),
+                "right": astToLua(operand)
+            ])
         case .unary(let op, let operand):
             // Map NumericSwift UnaryOp enum to the symbol strings the Lua eval_ast expects
             let opSym: String
@@ -951,6 +960,18 @@ public struct MathExprModule: LuaSwiftModule {
         return v
     end
 
+    local valid_operators = {
+        ["+"] = true, ["-"] = true, ["*"] = true,
+        ["/"] = true, ["^"] = true
+    }
+
+    -- The parser also accepts operators that have no evaluation, such as %
+    local function check_operator(op)
+        if not valid_operators[op] then
+            error("unsupported operator: " .. tostring(op))
+        end
+    end
+
     -- Evaluate an AST node
     function eval.eval_ast(ast, vars)
         vars = vars or {}
@@ -973,6 +994,7 @@ public struct MathExprModule: LuaSwiftModule {
         elseif ast.type == "variable" then
             return vars[ast.name] or error("undefined variable: " .. ast.name)
         elseif ast.type == "binop" then
+            check_operator(ast.op)
             local left = eval.eval_ast(ast.left, vars)
             local right = eval.eval_ast(ast.right, vars)
             -- Check if either operand is complex
@@ -1089,6 +1111,7 @@ public struct MathExprModule: LuaSwiftModule {
             resolved_cache[name] = resolved
             return resolved
         elseif ast.type == "binop" then
+            check_operator(ast.op)
             local left = eval._eval_ast_lazy(ast.left, raw_scope, resolved_cache)
             local right = eval._eval_ast_lazy(ast.right, raw_scope, resolved_cache)
             -- Check if either operand is complex
@@ -1214,11 +1237,6 @@ public struct MathExprModule: LuaSwiftModule {
     local valid_node_types = {
         number = true, constant = true, variable = true,
         binop = true, call = true, unary = true
-    }
-
-    local valid_operators = {
-        ["+"] = true, ["-"] = true, ["*"] = true,
-        ["/"] = true, ["^"] = true
     }
 
     local valid_constants = {
@@ -1939,6 +1957,7 @@ public struct MathExprModule: LuaSwiftModule {
             end
             return val
         elseif ast.type == "binop" then
+            check_operator(ast.op)
             local left = eval_with_steps(ast.left, vars, steps, config)
             local right = eval_with_steps(ast.right, vars, steps, config)
             local result

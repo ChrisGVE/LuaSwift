@@ -182,6 +182,22 @@ struct LinAlgExtrasTests {
         #expect(result.numberValue! < 1e-10)
     }
 
+    @Test("lu_solve with a singular U reports the reason")
+    func testLuSolveSingularReportsReason() throws {
+        let engine = try createEngine()
+        let result = try engine.evaluate("""
+            local linalg = luaswift.linalg
+            local I = linalg.eye(2)
+            local U = linalg.matrix({{1, 1}, {0, 0}})
+            local ok, err = pcall(linalg.lu_solve, I, U, I, linalg.vector({1, 2}))
+            return tostring(ok) .. " " .. tostring(err)
+            """)
+        let text = try #require(result.stringValue)
+        #expect(text.hasPrefix("false"))
+        #expect(text.contains("linalg.lu_solve: "))
+        #expect(text.contains("singular"))
+    }
+
     // MARK: - expm Tests
 
     @Test("expm function exists")
@@ -252,6 +268,21 @@ struct LinAlgExtrasTests {
                    math.abs(E:get(3, 1)) + math.abs(E:get(3, 2))
             """)
         #expect(result.numberValue! < 1e-3)
+    }
+
+    @Test("expm of a non-finite matrix reports the reason", arguments: ["1/0", "0/0"])
+    func testExpmNonFiniteReportsReason(element: String) throws {
+        let engine = try createEngine()
+        let result = try engine.evaluate("""
+            local linalg = luaswift.linalg
+            local A = linalg.matrix({{\(element), 0}, {0, 1}})
+            local ok, err = pcall(linalg.expm, A)
+            return tostring(ok) .. " " .. tostring(err)
+            """)
+        let text = try #require(result.stringValue)
+        #expect(text.hasPrefix("false"))
+        #expect(text.contains("linalg.expm: "))
+        #expect(text.contains("finite"))
     }
 
     @Test("expm nilpotent matrix")

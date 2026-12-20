@@ -474,7 +474,7 @@ local L = A:chol()
 ```
 
 #### m:expm()
-Matrix exponential e^A (computed via eigendecomposition). A must be square.
+Matrix exponential e^A (computed by Padé approximation with scaling and squaring). A must be square with finite elements; raises an error otherwise.
 
 ```lua
 local A  = linalg.matrix({{0,-1},{1,0}})
@@ -573,7 +573,7 @@ local x = linalg.cho_solve(L, b)
 ```
 
 #### linalg.lu_solve(L, U, P, b)
-Solves A·x = b given the LU factors (L, U, P) from `m:lu()`. More efficient than calling `solve` when the factorisation is already available.
+Solves A·x = b given the LU factors (L, U, P) from `m:lu()`. More efficient than calling `solve` when the factorisation is already available. Raises an error when U has a zero on its diagonal, which means that A is singular.
 
 ```lua
 local A        = linalg.matrix({{2,1},{1,3}})

@@ -143,14 +143,16 @@ let package = Package(
         if includeTOMLKit {
             deps.append(.package(url: "https://github.com/LebJe/TOMLKit.git", from: "0.6.0"))
         }
+        // The 0.x packages below may change their API in a minor release, and
+        // `from:` would accept any version below 1.0.0 (#31): hold each to its minor.
         if includePlotSwift {
-            deps.append(.package(url: "https://github.com/ChrisGVE/PlotSwift.git", from: "0.1.0"))
+            deps.append(.package(url: "https://github.com/ChrisGVE/PlotSwift.git", .upToNextMinor(from: "0.1.0")))
         }
         if includeArraySwift {
-            deps.append(.package(url: "https://github.com/ChrisGVE/ArraySwift.git", from: "0.2.0"))
+            deps.append(.package(url: "https://github.com/ChrisGVE/ArraySwift.git", .upToNextMinor(from: "0.2.0")))
         }
         if includeNumericSwift {
-            deps.append(.package(url: "https://github.com/ChrisGVE/NumericSwift.git", from: "0.2.1"))
+            deps.append(.package(url: "https://github.com/ChrisGVE/NumericSwift.git", .upToNextMinor(from: "0.3.0")))
         }
         if includeThales {
             deps.append(.package(url: "https://github.com/ChrisGVE/thales.git", from: "0.4.2"))

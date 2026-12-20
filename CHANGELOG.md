@@ -8,9 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The build with NumericSwift compiles again (#31).** A fresh dependency
+  resolution took NumericSwift 0.3.0, whose `LinAlg` API had changed.
 - **`MemoryLimitTests` expect the structured `runtimeFailure` error (#34).** The
   12 tests that need ArraySwift or NumericSwift still matched `runtimeError`. The
   memory limit itself was not affected.
+
+### Changed
+- **NumericSwift 0.3.0 is required when `LUASWIFT_INCLUDE_NUMERICSWIFT=1`**, and
+  NumericSwift, ArraySwift and PlotSwift are each held to their minor version,
+  because a 0.x package may change its API in a minor release (#31).
+- With NumericSwift 0.3.0, `linalg.expm` raises an error for a matrix with
+  infinite or NaN elements, and `linalg.lu_solve` raises one when `U` is
+  singular, instead of returning infinite or NaN values (#31).
+- A unary minus after another operator, as in `mathexpr.eval("2 * -3")`, is now
+  applied before that operator. An operator that parses but has no evaluation,
+  such as `%`, raises an error (#31).
 
 ## [1.12.4] - 2026-06-10
 

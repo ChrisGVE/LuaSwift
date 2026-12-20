@@ -239,7 +239,7 @@ public struct SpatialModule: LuaSwiftModule {
               let p2 = extractPoint(args[1]) else {
             throw LuaError.runtimeError("euclidean: expected two point arrays")
         }
-        return .number(euclideanDistance(p1, p2))
+        return .number(Spatial.euclideanDistance(p1, p2))
     }
 
     private static func sqeuclideanCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -248,7 +248,7 @@ public struct SpatialModule: LuaSwiftModule {
               let p2 = extractPoint(args[1]) else {
             throw LuaError.runtimeError("sqeuclidean: expected two point arrays")
         }
-        return .number(squaredEuclideanDistance(p1, p2))
+        return .number(Spatial.squaredEuclideanDistance(p1, p2))
     }
 
     private static func cityblockCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -257,7 +257,7 @@ public struct SpatialModule: LuaSwiftModule {
               let p2 = extractPoint(args[1]) else {
             throw LuaError.runtimeError("cityblock: expected two point arrays")
         }
-        return .number(cityblockDistance(p1, p2))
+        return .number(Spatial.cityblockDistance(p1, p2))
     }
 
     private static func chebyshevCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -266,7 +266,7 @@ public struct SpatialModule: LuaSwiftModule {
               let p2 = extractPoint(args[1]) else {
             throw LuaError.runtimeError("chebyshev: expected two point arrays")
         }
-        return .number(chebyshevDistance(p1, p2))
+        return .number(Spatial.chebyshevDistance(p1, p2))
     }
 
     private static func minkowskiCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -276,7 +276,7 @@ public struct SpatialModule: LuaSwiftModule {
             throw LuaError.runtimeError("minkowski: expected two point arrays")
         }
         let p = args.count >= 3 ? (args[2].numberValue ?? 2.0) : 2.0
-        return .number(minkowskiDistance(p1, p2, p: p))
+        return .number(Spatial.minkowskiDistance(p1, p2, p: p))
     }
 
     private static func cosineCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -285,7 +285,7 @@ public struct SpatialModule: LuaSwiftModule {
               let p2 = extractPoint(args[1]) else {
             throw LuaError.runtimeError("cosine: expected two point arrays")
         }
-        return .number(cosineDistance(p1, p2))
+        return .number(Spatial.cosineDistance(p1, p2))
     }
 
     private static func correlationCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -294,7 +294,7 @@ public struct SpatialModule: LuaSwiftModule {
               let p2 = extractPoint(args[1]) else {
             throw LuaError.runtimeError("correlation: expected two point arrays")
         }
-        return .number(correlationDistance(p1, p2))
+        return .number(Spatial.correlationDistance(p1, p2))
     }
 
     // MARK: - Batch Distance Callbacks
@@ -322,12 +322,12 @@ public struct SpatialModule: LuaSwiftModule {
     /// Get distance function by metric name (uses NumericSwift distance functions)
     private static func getDistanceFunction(_ metric: String) -> (([Double], [Double]) -> Double) {
         switch metric.lowercased() {
-        case "sqeuclidean": return squaredEuclideanDistance
-        case "cityblock", "manhattan": return cityblockDistance
-        case "chebyshev": return chebyshevDistance
-        case "cosine": return cosineDistance
-        case "correlation": return correlationDistance
-        default: return euclideanDistance
+        case "sqeuclidean": return Spatial.squaredEuclideanDistance
+        case "cityblock", "manhattan": return Spatial.cityblockDistance
+        case "chebyshev": return Spatial.chebyshevDistance
+        case "cosine": return Spatial.cosineDistance
+        case "correlation": return Spatial.correlationDistance
+        default: return Spatial.euclideanDistance
         }
     }
 
@@ -568,7 +568,7 @@ public struct SpatialModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's delaunay function
-        let result = delaunay(points)
+        let result = Spatial.delaunay(points)
 
         // Convert 0-indexed to 1-indexed for Lua
         let simplices1 = result.simplices.map { tri in tri.map { $0 + 1 } }
@@ -597,7 +597,7 @@ public struct SpatialModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's voronoi function
-        let result = voronoi(points)
+        let result = Spatial.voronoi(points)
 
         // Convert 0-indexed to 1-indexed for Lua
         let regions1 = result.regions.map { region in region.map { $0 + 1 } }
@@ -629,7 +629,7 @@ public struct SpatialModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's convexHull function
-        let result = convexHull(points)
+        let result = Spatial.convexHull(points)
 
         // Convert 0-indexed to 1-indexed for Lua
         let vertices1 = result.vertices.map { $0 + 1 }

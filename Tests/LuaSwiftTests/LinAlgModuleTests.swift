@@ -314,6 +314,17 @@ final class LinAlgModuleTests: XCTestCase {
         XCTAssertEqual(result.numberValue, 6)
     }
 
+    func testMatrixNormDefaultsToFrobenius() throws {
+        let result = try engine.evaluate("""
+            local m = luaswift.linalg.matrix({{1, 2}, {3, 4}})
+            return {m:norm(), m:norm(2)}
+            """)
+
+        let norms = try XCTUnwrap(result.arrayValue)
+        XCTAssertEqual(try XCTUnwrap(norms[0].numberValue), 30.0.squareRoot(), accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(norms[1].numberValue), 30.0.squareRoot(), accuracy: 1e-9)
+    }
+
     func testNormFrobenius() throws {
         let result = try engine.evaluate("""
             local m = luaswift.linalg.matrix({{1, 2}, {3, 4}})

@@ -2470,8 +2470,8 @@ struct GeometryModuleTests {
         #expect(arr[3].stringValue == "taubin")
     }
 
-    @Test("circle_fit collinear points returns nil")
-    func circleFitCollinear() throws {
+    @Test("circle_fit collinear points returns nil", arguments: ["algebraic", "taubin"])
+    func circleFitCollinear(method: String) throws {
         let engine = try LuaEngine()
         try GeometryModule.install(in: engine)
 
@@ -2483,7 +2483,7 @@ struct GeometryModuleTests {
                 geo.vec2(1, 1),
                 geo.vec2(2, 2)
             }
-            local fitted = geo.circle_fit(points)
+            local fitted = geo.circle_fit(points, "\(method)")
             return fitted == nil
         """)
 

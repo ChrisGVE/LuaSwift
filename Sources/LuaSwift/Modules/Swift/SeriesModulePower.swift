@@ -107,7 +107,7 @@ enum SeriesModulePower {
         }
         let (coeffs, center) = try extractPowerSeries(args[0], label: "series")
         guard !coeffs.isEmpty else { return .number(0.0) }
-        let result = NumericSwift.polyval(coeffs, at: x, center: center)
+        let result = Series.polyval(coeffs, at: x, center: center)
         return .number(result)
     }
 

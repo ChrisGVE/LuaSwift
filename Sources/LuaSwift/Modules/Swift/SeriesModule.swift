@@ -166,7 +166,7 @@ public struct SeriesModule: LuaSwiftModule {
         let numericSwiftName = luaToNumericSwiftName[funcName] ?? funcName
 
         // Use NumericSwift's taylorCoefficients function
-        guard let coeffsArray = taylorCoefficients(for: numericSwiftName, terms: terms) else {
+        guard let coeffsArray = Series.taylorCoefficients(for: numericSwiftName, terms: terms) else {
             throw LuaError.callbackError("Unknown function for Taylor series: \(funcName). Available: \(availableTaylorFunctions.joined(separator: ", "))")
         }
 
@@ -197,7 +197,7 @@ public struct SeriesModule: LuaSwiftModule {
 
         // Generate Chebyshev-like evaluation points using NumericSwift
         let n = order + 1
-        let points = NumericSwift.chebyshevPoints(center: at, scale: scale, count: n)
+        let points = Series.chebyshevPoints(center: at, scale: scale, count: n)
 
         return .table([
             "points": .array(points.map { .number($0) }),
@@ -243,7 +243,7 @@ public struct SeriesModule: LuaSwiftModule {
         }
 
         // Use NumericSwift's polyval with center support
-        let result = NumericSwift.polyval(coeffs, at: x, center: center)
+        let result = Series.polyval(coeffs, at: x, center: center)
         return .number(result)
     }
 

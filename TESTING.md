@@ -521,7 +521,8 @@ If that workflow fails or the PR is red:
   fix the root cause, do not skip the test. Re-run the failing version locally
   with `LUASWIFT_LUA_VERSION=<code> swift test`.
 - **The download/copy step fails.** Confirm the tarball exists at
-  `https://www.lua.org/ftp/lua-<version>.tar.gz` and that the `BUNDLED` map and
+  `https://www.lua.org/ftp/lua-<version>.tar.gz` and that the table in
+  `Sources/VENDORED-LUA.md`, where the workflow reads the bundled versions, and
   the `SERIES → TARGET_DIR` case in the workflow still cover the series.
 - **The root `LICENSE` was touched.** The workflow guards this explicitly (only
   `CLua*/LICENSE` files are managed, never the repo-root `LICENSE`, which

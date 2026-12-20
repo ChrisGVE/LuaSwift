@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`math.spatial.pdist({})` returns an empty result (#35).** It crashed the host
   process, which neither `pcall` nor the sandbox can prevent. `math.spatial.cdist`
   no longer writes its result from several threads at once above 1000 pairs.
+- **The weekly Lua version check can open its update pull request (#32).** It
+  edited its own workflow file, which the GitHub Actions token may not push. The
+  bundled versions are now read from `Sources/VENDORED-LUA.md`.
 - **`MemoryLimitTests` expect the structured `runtimeFailure` error (#34).** The
   12 tests that need ArraySwift or NumericSwift still matched `runtimeError`. The
   memory limit itself was not affected.

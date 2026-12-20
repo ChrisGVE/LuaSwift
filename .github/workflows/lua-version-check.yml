@@ -25,14 +25,20 @@ jobs:
           # Extract version numbers from tarball links
           VERSIONS=$(grep -oP 'lua-\K[0-9]+\.[0-9]+\.[0-9]+(?=\.tar\.gz)' /tmp/lua_ftp.html | sort -V | uniq)
 
-          # Current bundled versions (update these when versions change)
-          declare -A BUNDLED=(
-            ["5.1"]="5.1.5"
-            ["5.2"]="5.2.4"
-            ["5.3"]="5.3.6"
-            ["5.4"]="5.4.7"
-            ["5.5"]="5.5.0"
-          )
+          # Current bundled versions, from the provenance table. They are not
+          # listed in this file because GITHUB_TOKEN may not push changes to a
+          # workflow, so an update that edited it could never open its PR (#32).
+          declare -A BUNDLED
+          while IFS='|' read -r _ series version _; do
+            BUNDLED["${series// /}"]="${version// /}"
+          done < <(grep -E '^\| 5\.[0-9]+ +\|' Sources/VENDORED-LUA.md)
+
+          for series in "5.1" "5.2" "5.3" "5.4" "5.5"; do
+            if [ -z "${BUNDLED[$series]}" ]; then
+              echo "::error::No bundled version for Lua $series in Sources/VENDORED-LUA.md"
+              exit 1
+            fi
+          done
 
           # Check for new versions in each major.minor series
           NEW_VERSIONS=""
@@ -209,20 +215,6 @@ jobs:
 
             # Update version references in Package.swift
             sed -i '' "s/$OLD_VERSION/$NEW_VERSION/g" Package.swift
-          done
-
-      - name: Update workflow bundled versions
-        env:
-          UPDATES_JSON: ${{ needs.check-versions.outputs.updates_json }}
-        run: |
-          # Update the BUNDLED array in this workflow file
-          echo "$UPDATES_JSON" | jq -c '.[]' | while read -r update; do
-            SERIES=$(echo "$update" | jq -r '.series')
-            OLD_VERSION=$(echo "$update" | jq -r '.old')
-            NEW_VERSION=$(echo "$update" | jq -r '.new')
-
-            # Update the bundled version in the workflow
-            sed -i '' "s/\[\"$SERIES\"\]=\"$OLD_VERSION\"/[\"$SERIES\"]=\"$NEW_VERSION\"/g" .github/workflows/lua-version-check.yml
           done
 
       - name: Update CHANGELOG

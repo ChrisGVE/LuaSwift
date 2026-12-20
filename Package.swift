@@ -212,9 +212,10 @@ let package = Package(
                 return deps
             }(),
             path: "Sources/LuaSwift",
-            exclude: ["LuaModules"],
             resources: [
-                .copy("LuaModules")
+                // Compiled into the binary, see Modules/BundledLuaModules.swift.
+                .embedInCode("LuaModules/compat.lua"),
+                .embedInCode("LuaModules/serialize.lua"),
             ],
             swiftSettings: {
                 var settings: [SwiftSetting] = [

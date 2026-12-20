@@ -8,7 +8,7 @@ The Compat module provides version detection and compatibility shims for running
 
 ## Installation
 
-The compat module is a pure Lua module bundled with LuaSwift. Load it directly:
+The compat module is a pure Lua module bundled with LuaSwift. Once `ModuleRegistry.install(in:)` has run, load it directly:
 
 ```lua
 local compat = require("compat")

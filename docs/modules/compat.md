@@ -4,7 +4,7 @@
 
 ---
 
-**Namespace:** `luaswift.compat`
+**Load with:** `require("compat")` or `require("luaswift.compat")`, once `ModuleRegistry.install(in:)` has run
 
 The Compatibility Module provides Lua version detection and compatibility shims to run code seamlessly across different Lua versions (5.1, 5.2, 5.3, 5.4, 5.5). It restores removed APIs like `bit32`, provides legacy aliases for `unpack`/`loadstring`, and offers feature detection for version-specific capabilities.
 

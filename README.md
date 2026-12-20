@@ -213,7 +213,7 @@ local svg_string = fig:render()
 |--------|--------|-------------|
 | types | `types` | Type detection, conversion, and inspection |
 | debug | `dbg` | Structured logging with levels (debug, info, warn, error) |
-| serialize | `serialize` | Table serialization and deserialization |
+| serialize | `require("serialize")` | Table serialization and deserialization |
 | svg | `svg` | Standalone SVG document generation |
 
 ### File and Network Access

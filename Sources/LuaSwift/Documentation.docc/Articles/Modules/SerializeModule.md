@@ -8,7 +8,7 @@ The Serialize module provides serialization of Lua values to human-readable stri
 
 ## Installation
 
-The serialize module is a pure Lua module bundled with LuaSwift. Load it directly:
+The serialize module is a pure Lua module bundled with LuaSwift. Once `ModuleRegistry.install(in:)` has run, load it directly:
 
 ```lua
 local serialize = require("serialize")

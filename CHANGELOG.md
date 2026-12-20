@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **`require("compat")` and `require("serialize")` work for users of the package
+  (#33).** The two pure-Lua modules were copied into a resource bundle that no
+  code read and that a host could not reach, so both failed with "module not
+  found". Their source is now compiled into the library, and
+  `ModuleRegistry.install(in:)` makes them available to `require`, in a sandboxed
+  engine too, as `compat` and `serialize` or as `luaswift.compat` and
+  `luaswift.serialize`. A module of the same name from the host's `packagePath`
+  or `package.preload` takes precedence. The *Sandboxing* article no longer
+  recommends `Bundle.module`, which a host cannot use for this.
 - **The build with NumericSwift compiles again (#31).** A fresh dependency
   resolution took NumericSwift 0.3.0, whose `LinAlg` API had changed.
 - **`math.spatial.pdist({})` returns an empty result (#35).** It crashed the host
@@ -27,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A unary minus after another operator, as in `mathexpr.eval("2 * -3")`, is now
   applied before that operator. An operator that parses but has no evaluation,
   such as `%`, raises an error (#31).
+- The package no longer ships a resource bundle (`LuaSwift_LuaSwift.bundle`),
+  because the Lua modules it held are now part of the binary (#33).
 
 ## [1.12.4] - 2026-06-10
 

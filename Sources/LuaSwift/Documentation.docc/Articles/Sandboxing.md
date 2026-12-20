@@ -186,77 +186,27 @@ local utils = require("utils")  -- Loads Lua/utils.lua
 
 ## Loading Bundled Lua Modules
 
-LuaSwift includes pure Lua modules (`compat.lua` and `serialize.lua`) that are bundled as SPM resources. This section explains how to access these modules in different contexts.
-
-### How SPM Bundles Resources
-
-LuaSwift's `Package.swift` includes the LuaModules directory as a copy resource:
-
-```swift
-resources: [
-    .copy("LuaModules")
-]
-```
-
-This means SPM copies the `LuaModules` folder into the resource bundle, making the Lua files available at runtime.
-
-### Accessing Bundled Modules in Framework/Library Context
-
-When using LuaSwift as a package dependency in your Swift code (including tests and library code), use `Bundle.module`:
+LuaSwift includes two pure Lua modules, `compat` and `serialize`. Their source is compiled into the library, so they need no resource bundle, no file access and no `packagePath`. Once the modules are installed, `require()` finds them, in a sandboxed engine as well:
 
 ```swift
 import LuaSwift
 
-// Access the LuaSwift package's bundled modules
-if let luaModulesPath = Bundle.module.resourcePath.map({ $0 + "/LuaModules" }) {
-    let config = LuaEngineConfiguration(
-        sandboxed: true,
-        packagePath: luaModulesPath,
-        memoryLimit: 0
-    )
-    let engine = try LuaEngine(configuration: config)
+let engine = try LuaEngine()
+try ModuleRegistry.install(in: engine)
 
-    // Now require() finds the bundled modules
-    try engine.run("""
-        local compat = require("compat")
-        local serialize = require("serialize")
-    """)
-}
+try engine.run("""
+    local compat = require("compat")
+    local serialize = require("serialize")
+""")
 ```
 
-> Note: `Bundle.module` is a synthesized accessor created by SPM for packages with resources. It refers to the bundle containing the package's resources, not the main application bundle.
+The names `luaswift.compat` and `luaswift.serialize` load the same modules.
 
-### Accessing Bundled Modules in Application Context
+LuaSwift's own modules are searched last. If your `packagePath` or `package.preload` provides a module called `compat` or `serialize`, `require()` loads yours; use the `luaswift.` name to get LuaSwift's.
 
-When building an iOS/macOS application that embeds LuaSwift, the approach depends on how your app is structured:
+### Adding Your Own Lua Modules
 
-**Option 1: Using Bundle.module (Recommended)**
-
-If your app imports LuaSwift as a package, `Bundle.module` continues to work because SPM handles resource bundling automatically:
-
-```swift
-import LuaSwift
-
-class LuaScriptRunner {
-    let engine: LuaEngine
-
-    init() throws {
-        // Bundle.module finds LuaSwift's bundled resources
-        let luaModulesPath = Bundle.module.resourcePath! + "/LuaModules"
-
-        let config = LuaEngineConfiguration(
-            sandboxed: true,
-            packagePath: luaModulesPath,
-            memoryLimit: 0
-        )
-        engine = try LuaEngine(configuration: config)
-    }
-}
-```
-
-**Option 2: Copying Modules to Your App Bundle**
-
-If you want to include your own Lua modules alongside LuaSwift's, copy them to your app's resource bundle and use `Bundle.main`:
+To load your own Lua files, copy them to your app's resource bundle and point `packagePath` to them:
 
 ```swift
 // In your app target
@@ -270,7 +220,7 @@ if let luaPath = Bundle.main.resourcePath?.appending("/Lua") {
 }
 ```
 
-For this approach, add your Lua files to your Xcode project and ensure they're included in the "Copy Bundle Resources" build phase.
+Add the Lua files to your Xcode project and make sure they are included in the "Copy Bundle Resources" build phase.
 
 ### Platform-Specific Considerations
 
@@ -316,17 +266,8 @@ Test that bundled modules load correctly:
 
 ```swift
 func testBundledModulesLoad() throws {
-    guard let luaModulesPath = Bundle.module.resourcePath.map({ $0 + "/LuaModules" }) else {
-        XCTFail("Could not find LuaModules resource path")
-        return
-    }
-
-    let config = LuaEngineConfiguration(
-        sandboxed: true,
-        packagePath: luaModulesPath,
-        memoryLimit: 0
-    )
-    let engine = try LuaEngine(configuration: config)
+    let engine = try LuaEngine()
+    try ModuleRegistry.install(in: engine)
 
     // Verify compat module loads
     let version = try engine.evaluate("""

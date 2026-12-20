@@ -140,6 +140,12 @@ public struct ModuleRegistry {
     // installedModules (it must not appear in installedModuleNames).
     outcomes.collect("extend_stdlib", record: false) { try installExtendStdlib(in: engine) }
 
+    // Likewise a finalization step: a `require` searcher for the pure-Lua
+    // modules shipped with the package (#33).
+    outcomes.collect("bundled_lua_modules", record: false) {
+      try BundledLuaModules.install(in: engine)
+    }
+
     if !outcomes.failures.isEmpty {
       throw ModuleInstallError(failures: outcomes.failures)
     }

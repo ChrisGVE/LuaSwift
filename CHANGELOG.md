@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **The build with NumericSwift compiles again (#31).** A fresh dependency
   resolution took NumericSwift 0.3.0, whose `LinAlg` API had changed.
+- **`math.spatial.pdist({})` returns an empty result (#35).** It crashed the host
+  process, which neither `pcall` nor the sandbox can prevent. `math.spatial.cdist`
+  no longer writes its result from several threads at once above 1000 pairs.
 - **`MemoryLimitTests` expect the structured `runtimeFailure` error (#34).** The
   12 tests that need ArraySwift or NumericSwift still matched `runtimeError`. The
   memory limit itself was not affected.

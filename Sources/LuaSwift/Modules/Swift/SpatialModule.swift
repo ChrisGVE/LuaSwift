@@ -319,15 +319,15 @@ public struct SpatialModule: LuaSwiftModule {
         return nil
     }
 
-    /// Get distance function by metric name (uses NumericSwift distance functions)
-    private static func getDistanceFunction(_ metric: String) -> (([Double], [Double]) -> Double) {
-        switch metric.lowercased() {
-        case "sqeuclidean": return Spatial.squaredEuclideanDistance
-        case "cityblock", "manhattan": return Spatial.cityblockDistance
-        case "chebyshev": return Spatial.chebyshevDistance
-        case "cosine": return Spatial.cosineDistance
-        case "correlation": return Spatial.correlationDistance
-        default: return Spatial.euclideanDistance
+    /// The NumericSwift metric for a metric name; an unknown name is Euclidean.
+    private static func distanceMetric(_ name: String) -> DistanceMetric {
+        switch name.lowercased() {
+        case "sqeuclidean": return .sqeuclidean
+        case "cityblock", "manhattan": return .cityblock
+        case "chebyshev": return .chebyshev
+        case "cosine": return .cosine
+        case "correlation": return .correlation
+        default: return .euclidean
         }
     }
 
@@ -339,28 +339,7 @@ public struct SpatialModule: LuaSwiftModule {
         }
 
         let metric = args.count >= 3 ? (args[2].stringValue ?? "euclidean") : "euclidean"
-        let distFunc = getDistanceFunction(metric)
-
-        let m = XA.count
-        let n = XB.count
-
-        // Compute distance matrix
-        var result: [[Double]] = Array(repeating: Array(repeating: 0, count: n), count: m)
-
-        // Use concurrent processing for large matrices
-        if m * n > 1000 {
-            DispatchQueue.concurrentPerform(iterations: m) { i in
-                for j in 0..<n {
-                    result[i][j] = distFunc(XA[i], XB[j])
-                }
-            }
-        } else {
-            for i in 0..<m {
-                for j in 0..<n {
-                    result[i][j] = distFunc(XA[i], XB[j])
-                }
-            }
-        }
+        let result = Spatial.cdist(XA, XB, metric: distanceMetric(metric))
 
         // Convert to Lua table
         return matrixToLuaTable(result)
@@ -372,19 +351,7 @@ public struct SpatialModule: LuaSwiftModule {
         }
 
         let metric = args.count >= 2 ? (args[1].stringValue ?? "euclidean") : "euclidean"
-        let distFunc = getDistanceFunction(metric)
-
-        let n = X.count
-        let numPairs = n * (n - 1) / 2
-        var result = [Double](repeating: 0, count: numPairs)
-
-        var k = 0
-        for i in 0..<(n - 1) {
-            for j in (i + 1)..<n {
-                result[k] = distFunc(X[i], X[j])
-                k += 1
-            }
-        }
+        let result = Spatial.pdist(X, metric: distanceMetric(metric))
 
         // Convert to Lua array
         return arrayToLuaTable(result)

@@ -130,6 +130,25 @@ final class SpatialModuleTests: XCTestCase {
         XCTAssertEqual(result.numberValue!, 5.0, accuracy: 1e-10)
     }
 
+    /// More than 1000 pairs are computed on several threads.
+    func testCdistLargeMatchesPairwiseDistances() throws {
+        let result = try engine.evaluate("""
+            local A, B = {}, {}
+            for i = 1, 200 do A[i] = {i, 2 * i} end
+            for j = 1, 100 do B[j] = {j * j, 3} end
+            local D = math.spatial.cdist(A, B)
+            local worst = 0
+            for i = 1, #A do
+                for j = 1, #B do
+                    local dx, dy = A[i][1] - B[j][1], A[i][2] - B[j][2]
+                    worst = math.max(worst, math.abs(D[i][j] - math.sqrt(dx * dx + dy * dy)))
+                end
+            end
+            return worst
+            """)
+        XCTAssertEqual(try XCTUnwrap(result.numberValue), 0, accuracy: 1e-9)
+    }
+
     func testCdistCityblock() throws {
         let result = try engine.evaluate("""
             local A = {{0, 0}}
@@ -158,6 +177,13 @@ final class SpatialModuleTests: XCTestCase {
             return dists[1]
             """)
         XCTAssertEqual(result.numberValue!, 5.0, accuracy: 1e-10)
+    }
+
+    func testPdistWithoutPairs() throws {
+        for points in ["{}", "{{1, 2}}"] {
+            let result = try engine.evaluate("return #math.spatial.pdist(\(points))")
+            XCTAssertEqual(result.numberValue, 0, points)
+        }
     }
 
     func testPdistMetric() throws {

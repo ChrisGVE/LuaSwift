@@ -209,6 +209,8 @@ extension LuaEngine {
 
     // MARK: - Hook Arming (internal)
 
+    // internal: called from runDebug(_:chunkName:), runDebug(_:chunk), and
+    // resume(_:with:).
     /// Arm the compositor hook with the full debug mask on the given state.
     ///
     /// Extends ``armCompositorHook(on:)`` by adding `LUA_MASKLINE`,
@@ -219,9 +221,6 @@ extension LuaEngine {
     /// Must be called at the start of every ``runDebug`` entry point, and from
     /// ``resume(_:with:)`` when a debug session is active (so debug events fire
     /// on the coroutine's own thread).
-    ///
-    /// internal: called from runDebug(_:chunkName:), runDebug(_:chunk), and
-    /// resume(_:with:).
     internal func armDebugHook(on state: OpaquePointer) {
         let count: Int32
         if instructionLimit > 0 {

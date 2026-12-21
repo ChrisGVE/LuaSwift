@@ -162,7 +162,7 @@ let engine = try LuaEngine(configuration: config)
 | `memoryLimit` | `Int` | `0` | Memory limit for Swift modules in bytes (0 = unlimited) |
 | `vmMemoryLimit` | `Int` | `0` | Ceiling in bytes on total Lua VM allocation, enforced by a custom allocator (0 = disabled) |
 
-> Note: To bound total Lua VM allocation (strings, tables, coroutines), set `vmMemoryLimit`. `memoryLimit` bounds only Swift-backed module buffers. The instruction limit (`setInstructionLimit`) is CPU-bound only and cannot interrupt a single C-function call such as `string.rep`.
+> Note: To bound total Lua VM allocation (strings, tables, coroutines), set `vmMemoryLimit`. `memoryLimit` bounds only Swift-backed module buffers. The instruction limit (`setInstructionLimit`) is CPU-bound only and cannot interrupt a C function, such as `string.rep`, that a single VM instruction calls.
 
 ### Setting Package Path
 

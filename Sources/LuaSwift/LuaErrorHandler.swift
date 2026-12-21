@@ -46,6 +46,7 @@ import CLua
 
 // MARK: - Stack Walker
 
+// internal: shared by runtimeErrorHandler and DebugInspectorImpl.callStack
 /// Walk the Lua call stack and return structured frame info.
 ///
 /// Scans upward from `startLevel` calling `lua_getstack`/`lua_getinfo("Sln")`.
@@ -55,8 +56,6 @@ import CLua
 ///   - L: The Lua state to inspect.
 ///   - startLevel: The first level to examine (0 = innermost).
 /// - Returns: Array of `LuaStackFrame` values, innermost first.
-///
-/// internal: shared by runtimeErrorHandler and DebugInspectorImpl.callStack
 internal func walkLuaStack(_ L: OpaquePointer, startLevel: Int = 0) -> [LuaStackFrame] {
     var frames: [LuaStackFrame] = []
     var level = startLevel
@@ -90,6 +89,7 @@ internal func walkLuaStack(_ L: OpaquePointer, startLevel: Int = 0) -> [LuaStack
 
 // MARK: - Traceback Builder
 
+// internal: called by runtimeErrorHandler
 /// Build a traceback string from the Lua call stack.
 ///
 /// On Lua 5.2+ delegates to `luaL_traceback` (the standard implementation).
@@ -102,8 +102,6 @@ internal func walkLuaStack(_ L: OpaquePointer, startLevel: Int = 0) -> [LuaStack
 ///   - L: The Lua state to inspect.
 ///   - message: Optional message to prepend (mirrors the `msg` arg of `luaL_traceback`).
 /// - Returns: The traceback string.
-///
-/// internal: called by runtimeErrorHandler
 internal func buildTraceback(_ L: OpaquePointer, message: String?) -> String {
     #if LUA_VERSION_51
     return buildTracebackManual(L, message: message)
@@ -169,6 +167,7 @@ private func buildTracebackNative(_ L: OpaquePointer, message: String?) -> Strin
 
 // MARK: - Runtime Error Handler
 
+// internal: installed as errfunc in every lua_pcall call site
 /// The `lua_pcall` error handler for structured runtime errors (#19).
 ///
 /// A free function (no captures) installed as the `errfunc` argument to every
@@ -198,8 +197,6 @@ private func buildTracebackNative(_ L: OpaquePointer, message: String?) -> Strin
 /// Stores the result in `engine.pendingRuntimeFailure` via TLS, then returns
 /// 1 leaving the error object unchanged. After `lua_pcall` returns,
 /// `errorFromCode` reads and clears the stash.
-///
-/// internal: installed as errfunc in every lua_pcall call site
 internal func runtimeErrorHandler(
     _ L: OpaquePointer?
 ) -> Int32 {

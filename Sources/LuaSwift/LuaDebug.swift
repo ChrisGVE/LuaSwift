@@ -273,22 +273,22 @@ extension LuaInspectedValue {
 
     // MARK: - Typed cycle / depth-limit markers
 
+    // internal: the public contract is ``isCycle``, not the raw string.
     /// Preview string written for a cycle placeholder. Single source of truth:
     /// the inspector (``materialiseTable`` in LuaEngine+DebugInspector.swift)
     /// emits this exact string and ``isCycle`` matches it, so the two sites can
     /// never silently disagree if the wording changes.
-    /// internal: the public contract is ``isCycle``, not the raw string.
     internal static let cycleMarker = "<cycle>"
 
+    // internal: the public contract is ``isDepthLimited``, not the raw string.
     /// Preview string written for a depth-limit placeholder. Paired with
     /// ``isDepthLimited`` the same way ``cycleMarker`` is paired with ``isCycle``.
-    /// internal: the public contract is ``isDepthLimited``, not the raw string.
     internal static let depthLimitMarker = "<depth limit>"
 
+    // internal: the public contract is ``isBreadthLimited``, not the raw string.
     /// Preview string written for a breadth-limit placeholder child, appended
     /// when a table exceeds ``maxInspectionBreadth`` (only possible under
     /// `-D LUASWIFT_BOUNDED_INSPECTION`). Paired with ``isBreadthLimited``.
-    /// internal: the public contract is ``isBreadthLimited``, not the raw string.
     internal static let breadthLimitMarker = "<breadth limit>"
 
     /// `true` when this value is a `.reference` placeholder inserted because

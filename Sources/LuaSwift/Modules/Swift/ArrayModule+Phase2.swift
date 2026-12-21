@@ -85,8 +85,8 @@
 
     // MARK: - NDArray extraction helper
 
+    // internal: shared with ArrayModule+Phase2Callbacks/+ComplexTrig
     /// Extract an `NDArray` from a Lua array table, preserving dtype.
-    /// internal: shared with ArrayModule+Phase2Callbacks/+ComplexTrig
     internal static func extractNDArray(_ value: LuaValue) throws -> NDArray {
       guard let table = value.tableValue,
         let shapeValue = table["shape"],
@@ -143,8 +143,8 @@
       }
     }
 
+    // internal: shared with ArrayModule+Phase2Callbacks/+ComplexTrig
     /// Serialize an `NDArray` to a Lua value table, preserving dtype.
-    /// internal: shared with ArrayModule+Phase2Callbacks/+ComplexTrig
     internal static func ndArrayToLua(_ arr: NDArray) -> LuaValue {
       var table: [String: LuaValue] = [
         "shape": .array(arr.shape.map { .number(Double($0)) }),

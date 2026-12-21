@@ -161,38 +161,38 @@ internal enum StepState {
 /// - ``coroutineStatus(_:)``
 /// - ``destroy(_:)``
 public final class LuaEngine {
+    // internal: shared across LuaEngine extension files
     /// The underlying Lua state
-    /// internal: shared across LuaEngine extension files
     internal var L: OpaquePointer?
 
+    // internal: managed by LuaEngine+ValueServer.swift
     /// Registered value servers
-    /// internal: managed by LuaEngine+ValueServer.swift
     internal var servers: [String: LuaValueServer] = [:]
 
+    // internal: managed by LuaEngine+Callbacks.swift
     /// Registered callbacks
-    /// internal: managed by LuaEngine+Callbacks.swift
     internal var callbacks: [String: ([LuaValue]) throws -> LuaValue] = [:]
 
+    // internal: appended by module install code; drained by deinit
     /// Cleanup closures run once in `deinit` (before `lua_close`) to release
     /// engine-scoped module resources, e.g. ``HTTPModule``'s URLSession pairs.
     /// Handlers MUST capture only value types (such as `ObjectIdentifier(engine)`)
     /// — capturing the engine would re-introduce the retain cycle this avoids.
-    /// internal: appended by module install code; drained by deinit
     internal var deinitCleanupHandlers: [() -> Void] = []
 
+    // internal: managed by LuaEngine+Coroutines.swift
     /// Active coroutines (UUID -> registry reference for GC protection)
-    /// internal: managed by LuaEngine+Coroutines.swift
     internal var coroutines: [UUID: Int32] = [:]
 
     /// Configuration
     public let configuration: LuaEngineConfiguration
 
+    // internal: shared across LuaEngine extension files
     /// Lock for thread safety
-    /// internal: shared across LuaEngine extension files
     internal let lock = NSRecursiveLock()
 
+    // internal: shared with LuaEngine+Execution/+Coroutines extensions
     /// Maximum instruction count per pcall (0 = unlimited).
-    /// internal: shared with LuaEngine+Execution/+Coroutines extensions
     internal var instructionLimit: Int = 0
 
     // MARK: - Cooperative Cancellation State (#22)
@@ -241,16 +241,17 @@ public final class LuaEngine {
     /// the VM thread (inside the compositor callback); no atomic needed.
     internal var armedHookCount: Int = 0
 
+    // internal: accessed by memory-tracking methods in LuaEngine+TLS.swift
     /// Separate lock for memory tracking to avoid deadlock with main lock.
     /// The main lock is held during Lua execution, and callbacks during execution
     /// may need to track memory allocations.
-    /// internal: accessed by memory-tracking methods in LuaEngine+TLS.swift
     internal let memoryLock = NSLock()
 
+    // internal: set in LuaEngine+ValueServer.swift, checked on execution paths
     /// Last write error (used to communicate errors from __newindex callback)
-    /// internal: set in LuaEngine+ValueServer.swift, checked on execution paths
     internal var lastWriteError: LuaError?
 
+    // internal: written by the errfunc handler, read+cleared by errorFromCode
     /// Structured runtime error captured by the errfunc message handler (#19).
     ///
     /// The `@convention(c)` handler (`runtimeErrorHandler` in LuaHelpers.swift)
@@ -260,20 +261,18 @@ public final class LuaEngine {
     ///
     /// Reset to `nil` at the start of every run entry point so a stale value
     /// from a prior error run cannot affect the next one.
-    ///
-    /// internal: written by the errfunc handler, read+cleared by errorFromCode
     internal var pendingRuntimeFailure: LuaRuntimeFailure?
 
     // MARK: - Debug-Hook State (#20)
 
+    // internal: written by LuaEngine+Debug.swift, read by compositorHookCallback
     /// The user-supplied debug handler installed via ``setDebugHandler(_:)``.
     ///
     /// `nil` when no handler is active. Written under the engine lock;
     /// read inside the compositor hook on the VM thread (also under lock).
-    ///
-    /// internal: written by LuaEngine+Debug.swift, read by compositorHookCallback
     internal var debugHandler: LuaDebugHandler?
 
+    // internal: written by compositorHookCallback, read by every guarded method
     /// Atomic pause flag set to `true` immediately before the debug handler is
     /// called and back to `false` immediately after it returns.
     ///
@@ -291,37 +290,34 @@ public final class LuaEngine {
     /// deciding to throw. Full sequential-consistency (`dmb ish` on ARM64) is not
     /// required here because no other operation must be globally sequenced in
     /// between the store and the load — a release/acquire pair is sufficient.
-    ///
-    /// internal: written by compositorHookCallback, read by every guarded method
     internal let isPaused = ManagedAtomic<Bool>(false)
 
+    // internal: managed by compositorHookCallback and LuaEngine+Debug.swift
     /// The current stepping mode, or `nil` for breakpoint mode (pause on every
     /// LINE event; handler decides via `.continueRun` / `.stop`).
     ///
     /// Only read/written on the VM thread (inside or around the compositor
     /// hook), so no atomic is required.
-    ///
-    /// internal: managed by compositorHookCallback and LuaEngine+Debug.swift
     internal var stepState: StepState?
 
+    // internal: managed by LuaEngine+CoroutineDebug.swift
     /// Registry refs to the original `coroutine.create`/`wrap`, saved while the
     /// in-Lua coroutine debug shims are installed (#26) so they can be restored
     /// after the run. Non-`nil` only between ``installCoroutineDebugShims(on:)``
     /// and ``removeCoroutineDebugShims(on:)``.
-    /// internal: managed by LuaEngine+CoroutineDebug.swift
     internal var coroutineShimSavedRefs: (create: Int32, wrap: Int32)?
 
     // MARK: - Introspection Bookkeeping (#21)
 
+    // internal: written by ModuleRegistry.install and recordInstalledModule;
+    // read by the installedModuleNames property under lock.
     /// Names of modules successfully installed via ``ModuleRegistry/install(in:)``
     /// (or individual ``LuaSwiftModule/install(in:)`` calls that call
     /// ``recordInstalledModule(_:)``). Populated on every successful install;
     /// returned by ``installedModuleNames``.
-    ///
-    /// internal: written by ModuleRegistry.install and recordInstalledModule;
-    /// read by the installedModuleNames property under lock.
     internal var installedModules: Set<String> = []
 
+    // internal: written once at end of init; read by globalNames under lock.
     /// Snapshot of the raw global key set taken at the very end of
     /// ``init(configuration:)`` — after the standard library is opened, all
     /// modules are installed, and sandbox is applied, but before any user code
@@ -330,10 +326,9 @@ public final class LuaEngine {
     ///
     /// The snapshot uses the same raw ``lua_next`` walk as the introspection
     /// methods — safe at init time because no run is active.
-    ///
-    /// internal: written once at end of init; read by globalNames under lock.
     internal var baselineGlobalNames: Set<String> = []
 
+    // internal: shared with LuaEngine+VMAllocator.swift
     /// Allocation-accounting box passed as `ud` to the custom `lua_Alloc`
     /// function when ``LuaEngineConfiguration/vmMemoryLimit`` is set.
     /// `nil` when the limit is disabled (state created via `luaL_newstate`).
@@ -344,11 +339,10 @@ public final class LuaEngine {
     /// private to LuaEngine+VMAllocator.swift, which performs the typed cast
     /// (allocate/free in ``makeLimitedState(limit:accounting:)`` /
     /// ``freeVMAccounting()``).
-    /// internal: shared with LuaEngine+VMAllocator.swift
     internal var vmAccounting: UnsafeMutableRawPointer?
 
+    // internal: accessed by memory-tracking methods in LuaEngine+TLS.swift
     /// Current allocated bytes tracked by Swift modules.
-    /// internal: accessed by memory-tracking methods in LuaEngine+TLS.swift
     internal var _allocatedBytes: Int = 0
 
     /// Thread-local key for storing the current engine during execution.

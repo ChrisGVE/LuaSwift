@@ -41,6 +41,7 @@ import CLua
 
 // MARK: - Stack Depth Measurement
 
+// internal: called by compositorHookCallback via dispatchDebugEvent
 /// Compute the current Lua call-stack depth by counting frames via
 /// `lua_getstack`.
 ///
@@ -58,8 +59,6 @@ import CLua
 ///
 /// By re-reading the actual depth from `lua_getstack` at each LINE event, we
 /// bypass the ambiguity entirely.
-///
-/// internal: called by compositorHookCallback via dispatchDebugEvent
 internal func currentStackLevel(_ L: OpaquePointer) -> Int {
     var level: Int32 = 0
     var ar = lua_Debug()
@@ -71,6 +70,7 @@ internal func currentStackLevel(_ L: OpaquePointer) -> Int {
 
 // MARK: - Step Decision
 
+// internal: called by dispatchDebugEvent
 /// Decide whether to pause based on the current step state and stack depth.
 ///
 /// - Parameters:
@@ -84,8 +84,6 @@ internal func currentStackLevel(_ L: OpaquePointer) -> Int {
 /// (inside `f`'s caller) — both `<` and `<=` fire correctly. A non-tail
 /// call from `f` increases depth by 1; `<=` then keeps `stepOver` parked
 /// until that callee returns and depth drops back to `from`.
-///
-/// internal: called by dispatchDebugEvent
 internal func shouldPauseForStep(
     event: Int32,
     currentLevel: Int,
@@ -106,6 +104,7 @@ internal func shouldPauseForStep(
 
 // MARK: - Debug Event Dispatcher
 
+// internal: called only from compositorHookCallback
 /// Dispatch a debug event from inside the compositor hook.
 ///
 /// Called by `compositorHookCallback` after the cancel/limit checks, only
@@ -118,8 +117,6 @@ internal func shouldPauseForStep(
 /// 4. If pausing: build the event, create the inspector, set isPaused=true,
 ///    call the handler synchronously, invalidate the inspector, clear isPaused.
 /// 5. Process the returned ``LuaDebugCommand``.
-///
-/// internal: called only from compositorHookCallback
 internal func dispatchDebugEvent(
     _ L: OpaquePointer,
     ar: UnsafeMutablePointer<lua_Debug>,

@@ -27,7 +27,7 @@
 
     // MARK: - Lua Wrapper
 
-    /// internal: run by installPhase2 in ArrayModule+Phase2.swift
+    // internal: run by installPhase2 in ArrayModule+Phase2.swift
     internal static let luaPhase2Wrapper = """
     -- Phase-2 bindings: expose new Swift functions in the luaswift.array namespace
 

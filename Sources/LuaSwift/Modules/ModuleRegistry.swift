@@ -119,7 +119,8 @@ public struct ModuleRegistry {
     var outcomes = InstallOutcomes(engine: engine)
 
     // Documented prerequisite edges (dependent → prerequisite). A dependent is
-    // skipped when its prerequisite is unavailable.
+    // skipped when its prerequisite is unavailable. Each module has at most one
+    // direct prerequisite; longer chains follow from the install order.
     let prerequisites: [String: String] = [
       "MathExprModule": "MathSciModule",
       "SeriesModule": "MathExprModule",

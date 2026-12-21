@@ -168,6 +168,9 @@ private struct VMAllocationAccounting {
 ///    adversarial huge `nsize` cannot overflow `Int` and trap the process.
 /// 4. Shrink/equal never returns NULL: if `realloc` declines, the original
 ///    (still valid) block is returned, honoring the never-fail contract.
+///
+/// A constant of `@convention(c)` type rather than a `func`, so that the compiler
+/// rejects a captured variable here and not where the allocator is passed to C.
 private let vmLimitedAlloc: VMAllocFunction = { ud, ptr, osize, nsize in
     // (1) Free path first — always release the block regardless of `ud`.
     if nsize == 0 {

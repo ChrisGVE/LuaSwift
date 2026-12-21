@@ -42,16 +42,16 @@ internal enum AbortReason {
 
 // MARK: - Sentinel Constants
 
+// internal: matched by errorFromCode in LuaEngine+Execution.swift
 /// Internal marker raised by the compositor hook for a cancel abort.
 /// Deliberately unlikely to be produced by user Lua code. The out-of-band
 /// ``LuaEngine/abortReason`` flag is the authoritative signal; this string
 /// is a belt-and-suspenders fallback for ``errorFromCode``.
-/// internal: matched by errorFromCode in LuaEngine+Execution.swift
 internal let cancelledSentinel = "__luaswift_cancelled__"
 
+// internal: also matched by coroutine resume in LuaEngine+Coroutines.swift
 /// Internal marker raised by the compositor hook when the instruction limit
 /// is reached. Deliberately unlikely to be produced by user Lua code.
-/// internal: also matched by coroutine resume in LuaEngine+Coroutines.swift
 internal let instructionLimitSentinel = "__luaswift_instruction_limit_exceeded__"
 
 // MARK: - Compositor Hook Callback

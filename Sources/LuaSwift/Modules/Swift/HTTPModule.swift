@@ -191,16 +191,16 @@ public struct HTTPModule: LuaSwiftModule {
             }
         }
 
+        // internal: observability hook for leak-regression tests
         /// Number of engines that currently own a live session pair.
-        /// internal: observability hook for leak-regression tests
         func activeEngineCount() -> Int {
             lock.lock()
             defer { lock.unlock() }
             return sessions.count
         }
 
+        // internal: observability hook for leak-regression tests
         /// Whether the given engine identity still owns a session pair.
-        /// internal: observability hook for leak-regression tests
         func hasSessions(forEngineId engineId: ObjectIdentifier) -> Bool {
             lock.lock()
             defer { lock.unlock() }
@@ -231,14 +231,14 @@ public struct HTTPModule: LuaSwiftModule {
         sessionManager.invalidateSessions(forEngineId: engineId)
     }
 
+    // internal: observability hook for leak-regression tests
     /// Number of engines that currently own a live URLSession pair.
-    /// internal: observability hook for leak-regression tests
     internal static func activeEngineSessionCount() -> Int {
         sessionManager.activeEngineCount()
     }
 
+    // internal: observability hook for leak-regression tests
     /// Whether the given engine identity still owns a URLSession pair.
-    /// internal: observability hook for leak-regression tests
     internal static func hasSessions(forEngineId engineId: ObjectIdentifier) -> Bool {
         sessionManager.hasSessions(forEngineId: engineId)
     }

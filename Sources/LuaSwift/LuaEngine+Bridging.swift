@@ -77,13 +77,13 @@ internal func enterLuaTable(
 
 extension LuaEngine {
 
+    // internal: shared across LuaEngine extension files
     /// Convert the value at `index` on the engine's own stack to a
     /// ``LuaValue``. Functions are stored in the registry and returned as
     /// ``LuaValue/luaFunction(_:)`` references.
     ///
     /// Throws ``LuaError/cyclicTable`` for self-referential tables and
     /// ``LuaError/numericKeyOutOfRange(_:)`` for non-representable numeric keys.
-    /// internal: shared across LuaEngine extension files
     internal func valueFromStack(at index: Int32) throws -> LuaValue {
         guard let L = L else { return .nil }
         var visited = Set<UnsafeRawPointer>()
@@ -188,13 +188,13 @@ extension LuaEngine {
 
 // MARK: - Explicit-state conversion (for C callbacks)
 
+// internal: shared across LuaEngine extension files
 /// Get a LuaValue from the Lua stack (static version for use in callbacks).
 ///
 /// Throws ``LuaError/cyclicTable`` / ``LuaError/numericKeyOutOfRange(_:)`` on
 /// unsafe tables. C-callback trampolines that cannot throw across the C boundary
 /// (LuaEngine+Callbacks.swift, LuaEngine+ValueServer.swift) catch and convert to
 /// `lua_error`.
-/// internal: shared across LuaEngine extension files
 internal func valueFromLuaStack(_ L: OpaquePointer, at index: Int32) throws -> LuaValue {
     var visited = Set<UnsafeRawPointer>()
     return try valueFromLuaStack(L, at: index, visited: &visited, depth: 0)
@@ -238,9 +238,9 @@ private func valueFromLuaStack(
 
 // MARK: - File-scope Table Conversion Helpers
 
+// internal: shared with the thread variants in LuaEngine+Coroutines.swift
 /// Convert integer-keyed values to a contiguous array if possible.
 /// Uses O(n) min/max check instead of O(n log n) sorting.
-/// internal: shared with the thread variants in LuaEngine+Coroutines.swift
 @inline(__always)
 internal func convertToArrayIfContiguous(_ intKeyedValues: [Int: LuaValue]) -> [LuaValue]? {
     guard !intKeyedValues.isEmpty else { return nil }
@@ -331,8 +331,8 @@ private func tableFromLuaStack(
     return .table([:])
 }
 
+// internal: shared across LuaEngine extension files
 /// Push a simple LuaValue (no proxy tables)
-/// internal: shared across LuaEngine extension files
 internal func pushSimpleValue(_ L: OpaquePointer, _ value: LuaValue) {
     switch value {
     case .string(let str):
@@ -368,8 +368,8 @@ internal func pushSimpleValue(_ L: OpaquePointer, _ value: LuaValue) {
     }
 }
 
+// internal: shared with the proxy push in LuaEngine+ValueServer.swift
 /// Push a complex number onto the Lua stack
-/// internal: shared with the proxy push in LuaEngine+ValueServer.swift
 internal func pushComplexValue(_ L: OpaquePointer, re: Double, im: Double) {
     // Try to use complex.new if available for proper metatable support
     lua_getglobal(L, "complex")

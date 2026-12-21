@@ -206,6 +206,7 @@ internal struct InspectionContext {
     }
 }
 
+// internal: called by DebugInspectorImpl methods and recursively by itself
 /// Convert the Lua value at `index` to a ``LuaInspectedValue`` snapshot.
 ///
 /// - Scalars (nil/bool/number/string) → `.scalar(LuaValue)`.
@@ -225,8 +226,6 @@ internal struct InspectionContext {
 ///   - context: In-out per-snapshot walk state (cycle set + opaque ids).
 ///   - depth: Current nesting depth (starts at 0 for the outermost call).
 /// - Returns: The materialised ``LuaInspectedValue``.
-///
-/// internal: called by DebugInspectorImpl methods and recursively by itself
 internal func inspectedValueFromStack(
     _ L: OpaquePointer,
     at index: Int32,

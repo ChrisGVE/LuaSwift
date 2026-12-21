@@ -51,6 +51,8 @@ extension LuaEngine {
         Thread.current.threadDictionary[currentEngineKey] as? LuaEngine
     }
 
+    // internal: used by run entry points (LuaEngine+Execution/+Bytecode/
+    // +FunctionCalls/+Coroutines) and the callback trampoline (+Callbacks).
     /// Install this engine as the TLS current engine, returning the previous
     /// occupant so the caller can restore it on exit.
     ///
@@ -59,9 +61,6 @@ extension LuaEngine {
     /// callback invoked mid-run does not permanently clear the TLS key when
     /// it finishes, which would prevent the compositor hook from reading the
     /// engine on subsequent fires within the same run.
-    ///
-    /// internal: used by run entry points (LuaEngine+Execution/+Bytecode/
-    /// +FunctionCalls/+Coroutines) and the callback trampoline (+Callbacks).
     @discardableResult
     internal func setAsCurrentEngine() -> LuaEngine? {
         let previous = Thread.current.threadDictionary[Self.currentEngineKey] as? LuaEngine
@@ -69,10 +68,9 @@ extension LuaEngine {
         return previous
     }
 
+    // internal: paired with every ``setAsCurrentEngine()`` call
     /// Restore the TLS current engine to `previous` (the value captured by the
     /// matching ``setAsCurrentEngine()`` call). Passing `nil` removes the key.
-    ///
-    /// internal: paired with every ``setAsCurrentEngine()`` call
     internal func restoreCurrentEngine(_ previous: LuaEngine?) {
         if let previous {
             Thread.current.threadDictionary[Self.currentEngineKey] = previous

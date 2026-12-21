@@ -237,8 +237,10 @@ public struct CompiledChunk: Codable, Equatable, Sendable {
     /// The first four bytes of every Lua binary chunk — `"\x1bLua"`, the value
     /// of Lua's `LUA_SIGNATURE` macro. A chunk that does not begin with these
     /// bytes is Lua *source* text, not dumped bytecode.
-    private static let luaSignature: [UInt8] = [0x1b, 0x4c, 0x75, 0x61]
+    private static let luaSignature: [UInt8] = [0x1b, 0x4c, 0x75, 0x61]  // ESC "L" "u" "a"
 
+    // internal: called from LuaEngine+Bytecode.swift, so it cannot be fileprivate.
+    // `bytecode` itself is private, which keeps this the only way to read it.
     /// The single choke point through which bytecode reaches the Lua loader.
     ///
     /// Runs **both** ``validateCompatibleWithCurrentBuild()`` (provenance) and

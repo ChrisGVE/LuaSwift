@@ -81,6 +81,7 @@ extension LuaEngine {
         instructionLimit = max(0, min(count, Int(Int32.max)))
     }
 
+    // internal: shared with +Bytecode, +FunctionCalls, +Coroutines
     /// Arm the periodic compositor hook on the given Lua state.
     ///
     /// The compositor fires every `min(hookInterval, instructionLimit)` instructions
@@ -100,8 +101,6 @@ extension LuaEngine {
     /// **TLS side-effect:** Installs this engine as the TLS current engine
     /// (``setAsCurrentEngine()``) so the C compositor callback can recover it
     /// without a global map. Callers must pair this with a restore on exit.
-    ///
-    /// internal: shared with +Bytecode, +FunctionCalls, +Coroutines
     internal func armCompositorHook(on state: OpaquePointer) {
         // The periodic COUNT hook only earns its per-fire cost when something
         // consumes its fires: an instruction limit, or cooperative cancellation.
@@ -301,6 +300,8 @@ extension LuaEngine {
         throw errorFromCode(callResult, message: message)
     }
 
+    // internal: shared by run(_:chunkName:), evaluate(_:chunkName:), and
+    // the coroutine load path in LuaEngine+Coroutines.swift.
     /// Load a Lua source string onto the stack, applying the chunk-name
     /// convention used throughout LuaSwift.
     ///
@@ -315,9 +316,6 @@ extension LuaEngine {
     ///   component visible — correct for `FragmentProvenance.displayName`
     ///   style names. The alternative prefix `=` would truncate from the
     ///   head instead, losing specificity.
-    ///
-    /// internal: shared by run(_:chunkName:), evaluate(_:chunkName:), and
-    /// the coroutine load path in LuaEngine+Coroutines.swift.
     ///
     /// - Parameters:
     ///   - L: The Lua state to load into.
@@ -356,6 +354,7 @@ extension LuaEngine {
 
     // MARK: - Error Classification
 
+    // internal: shared with the bytecode and function-call paths
     /// Map a Lua status code (and error message) to the matching ``LuaError``.
     ///
     /// Priority order:
@@ -371,8 +370,6 @@ extension LuaEngine {
     /// 4. **Plain string fallback** — preserves the pre-#19 `.runtimeError`
     ///    path for coroutine errors (which use `lua_resume`, no errfunc) and
     ///    any edge case where the handler did not run (e.g. `LUA_ERRSYNTAX`).
-    ///
-    /// internal: shared with the bytecode and function-call paths
     internal func errorFromCode(_ code: Int32, message: String) -> LuaError {
         // Step 1: Out-of-band reason set by the compositor hook — authoritative.
         let reason = abortReason.load(ordering: .acquiring)

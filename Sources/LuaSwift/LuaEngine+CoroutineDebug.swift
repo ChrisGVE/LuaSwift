@@ -101,14 +101,13 @@ extension LuaEngine {
 
     // MARK: - Install / Remove
 
+    // internal: called from executeWithDebugHook and resume(_:with:).
     /// Install the in-Lua coroutine debug overrides on the given state.
     ///
     /// Saves the original `coroutine.create` / `coroutine.wrap` into the registry
     /// (so ``removeCoroutineDebugShims(on:)`` can restore them), then runs the
     /// shim chunk. Idempotent: a second call while shims are already installed is
     /// a no-op, so it can be invoked unconditionally at every debug entry point.
-    ///
-    /// internal: called from executeWithDebugHook and resume(_:with:).
     internal func installCoroutineDebugShims(on state: OpaquePointer) {
         guard coroutineShimSavedRefs == nil else { return }
 
@@ -152,10 +151,9 @@ extension LuaEngine {
         }
     }
 
+    // internal: called from executeWithDebugHook and resume(_:with:).
     /// Restore the original `coroutine.create` / `coroutine.wrap` and release the
     /// saved registry references. No-op when the shims are not installed.
-    ///
-    /// internal: called from executeWithDebugHook and resume(_:with:).
     internal func removeCoroutineDebugShims(on state: OpaquePointer) {
         guard let refs = coroutineShimSavedRefs else { return }
 

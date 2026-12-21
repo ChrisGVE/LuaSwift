@@ -526,6 +526,114 @@ final class OptimizeModuleTests: XCTestCase {
         XCTAssertEqual(result.numberValue!, 0.0, accuracy: 1e-4)
     }
 
+    // MARK: - least_squares Jacobian Tests (#28)
+
+    /// Residuals `{p1^2 - 4, p1 * p2 - 6, p2 - 3}`, all zero at p = (2, 3), where
+    /// the exact Jacobian is `{{4, 0}, {3, 2}, {0, 1}}`.
+    private let curvedResiduals = """
+        local function residuals(p)
+            return {p[1]^2 - 4, p[1] * p[2] - 6, p[2] - 3}
+        end
+
+        """
+
+    private func assertJacobian(
+        _ value: LuaValue, equals expected: [[Double]], accuracy: Double,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let rows = (value.arrayValue ?? []).map { row in
+            (row.arrayValue ?? []).compactMap { $0.numberValue }
+        }
+        guard rows.map(\.count) == expected.map(\.count) else {
+            XCTFail("Jacobian \(rows) does not have the shape of \(expected)", file: file, line: line)
+            return
+        }
+        for (row, expectedRow) in zip(rows, expected) {
+            for (element, expectedElement) in zip(row, expectedRow) {
+                XCTAssertEqual(element, expectedElement, accuracy: accuracy, file: file, line: line)
+            }
+        }
+    }
+
+    func testLeastSquaresJacobianIsComputedNumerically() throws {
+        let jac = try engine.evaluate(curvedResiduals + """
+            return math.optimize.least_squares(residuals, {1, 1}).jac
+            """)
+        assertJacobian(jac, equals: [[4, 0], [3, 2], [0, 1]], accuracy: 1e-5)
+    }
+
+    func testLeastSquaresJacobianWithBoundsIsTakenAtTheBoundedSolution() throws {
+        // The unbounded minimum is p = -5; the bound holds p at 1, where d(p^2)/dp = 2.
+        let jac = try engine.evaluate("""
+            local function residuals(p) return {p[1] + 5, p[1]^2} end
+            return math.optimize.least_squares(residuals, {3}, {
+                bounds = {lower = {1}, upper = {10}}
+            }).jac
+            """)
+        assertJacobian(jac, equals: [[1], [2]], accuracy: 1e-5)
+    }
+
+    func testLeastSquaresUsesTheJacobianFunctionOfTheCaller() throws {
+        // The marker value 42 cannot come from finite differences.
+        let result = try engine.evaluate(curvedResiduals + """
+            local seen
+            local result = math.optimize.least_squares(residuals, {1, 1}, {
+                jac = function(p)
+                    seen = p
+                    return {{42, 0}, {p[2], p[1]}, {0, 1}}
+                end
+            })
+            return {result.jac, {seen[1] == result.x[1] and seen[2] == result.x[2]}}
+            """)
+        let parts = try XCTUnwrap(result.arrayValue)
+        assertJacobian(parts[0], equals: [[42, 0], [3, 2], [0, 1]], accuracy: 1e-5)
+        XCTAssertEqual(parts[1].arrayValue?.first?.boolValue, true, "jac must be called at the solution")
+    }
+
+    func testLeastSquaresCountsTheEvaluationsOfTheJacobian() throws {
+        let result = try engine.evaluate("""
+            local calls = 0
+            local function residuals(p)
+                calls = calls + 1
+                return {p[1]^2 - 4, p[2] - 3}
+            end
+            local result = math.optimize.least_squares(residuals, {1, 1})
+            return calls - result.nfev
+            """)
+        XCTAssertEqual(result.numberValue, 0)
+    }
+
+    func testLeastSquaresJacobianIsNaNWhereTheResidualsCannotBeEvaluated() throws {
+        // The solver cannot leave p1 = 0; just below it, the residuals raise an error.
+        let result = try engine.evaluate("""
+            local function residuals(p)
+                if p[1] < 0 then error("outside the domain") end
+                return {p[1], p[2] - 3}
+            end
+            local jac = math.optimize.least_squares(residuals, {0, 3}).jac
+            return {jac[1][1] ~= jac[1][1], jac[2][1] ~= jac[2][1], jac[1][2] == 0, jac[2][2] == 1}
+            """)
+        XCTAssertEqual(result.arrayValue?.map(\.boolValue), [true, true, true, true])
+    }
+
+    func testLeastSquaresRejectsAnInvalidJacobian() throws {
+        let invalid = [
+            (jac: "function(p) return {{1, 2}} end", message: "3 x 2"),
+            (jac: "function(p) return {{1}, {2}, {3}} end", message: "3 x 2"),
+            (jac: "function(p) return {{1, 'a'}, {1, 2}, {1, 2}} end", message: "3 x 2"),
+            (jac: "function(p) return nil end", message: "3 x 2"),
+            (jac: "function(p) error('broken derivative') end", message: "broken derivative"),
+            (jac: "'2-point'", message: "jac must be a function")
+        ]
+        for (jac, message) in invalid {
+            XCTAssertThrowsError(try engine.evaluate(curvedResiduals + """
+                return math.optimize.least_squares(residuals, {1, 1}, {jac = \(jac)}).jac
+                """), jac) { error in
+                XCTAssertTrue("\(error)".contains(message), "\(jac) raised: \(error)")
+            }
+        }
+    }
+
     func testLeastSquaresNamespaceExists() throws {
         let result = try engine.evaluate("return type(math.optimize.least_squares)")
         XCTAssertEqual(result.stringValue, "function")

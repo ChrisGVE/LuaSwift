@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was
+  always empty. It now holds the Jacobian at the solution, from the new `jac`
+  option or else from finite differences, and `nfev` and `njev` include its
+  evaluation. `docs/modules/optimize.md` no longer lists options of
+  `least_squares` and `root` that the module never read.
 - **`require("compat")` and `require("serialize")` work for users of the package
   (#33).** The two pure-Lua modules were copied into a resource bundle that no
   code read and that a host could not reach, so both failed with "module not

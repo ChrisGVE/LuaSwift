@@ -120,7 +120,8 @@ public struct OptimizeModule: LuaSwiftModule {
                     options.xtol or 1e-8,
                     options.maxiter or 100,
                     lower,
-                    upper)
+                    upper,
+                    options.jac)
                 return result
             end
 
@@ -403,22 +404,101 @@ public struct OptimizeModule: LuaSwiftModule {
                 bounds = (lower: lower, upper: upper)
             }
 
+            let jacobianRef = try jacobianFunctionReference(args.count > 7 ? args[7] : .nil)
+            defer { jacobianRef.map(engine.releaseLuaFunction(ref:)) }
+
             let residuals = makeLuaFunctionVector(engine, funcRef)
 
             // Use NumericSwift's native bounds support (Projected Levenberg-Marquardt)
             let result = NumericSwift.leastSquares(residuals, x0: x0, bounds: bounds, ftol: ftol, xtol: xtol, maxiter: maxiter)
 
+            // The solver does not return its Jacobian, so evaluate it at the solution.
+            let jacobian: [[Double]]
+            var nfev = result.nfev
+            if let jacobianRef {
+                jacobian = try callJacobianFunction(
+                    engine, jacobianRef, at: result.x, residualCount: result.fun.count)
+            } else {
+                jacobian = finiteDifferenceJacobian(
+                    engine, funcRef, at: result.x, residualCount: result.fun.count)
+                nfev += 2 * result.x.count
+            }
+
             return .table([
                 "x": .array(result.x.map { .number($0) }),
                 "cost": .number(result.cost),
                 "fun": .array(result.fun.map { .number($0) }),
-                "jac": .array([]),  // Jacobian placeholder (not computed by this implementation)
-                "nfev": .number(Double(result.nfev)),
-                "njev": .number(Double(result.njev)),
+                "jac": .array(jacobian.map { row in .array(row.map { .number($0) }) }),
+                "nfev": .number(Double(nfev)),
+                "njev": .number(Double(result.njev + 1)),
                 "success": .bool(result.success),
                 "message": .string(result.message)
             ])
         }
+    }
+
+    // MARK: - Jacobian of least_squares
+
+    /// Relative step of the finite differences, the same as in NumericSwift's solver.
+    private static let finiteDifferenceStepScale = Double.ulpOfOne.squareRoot()
+
+    /// The reference of the caller's `jac` option, or nil when the option is absent.
+    private static func jacobianFunctionReference(_ option: LuaValue) throws -> Int32? {
+        switch option {
+        case .nil: return nil
+        case .luaFunction(let ref): return ref
+        default: throw LuaError.runtimeError("least_squares: jac must be a function")
+        }
+    }
+
+    /// Evaluate the caller's Jacobian function at `x`.
+    /// - Returns: One row per residual, one column per parameter.
+    /// - Throws: The error the function raises, or an error if its result does not
+    ///   have that shape.
+    private static func callJacobianFunction(
+        _ engine: LuaEngine, _ jacobianRef: Int32, at x: [Double], residualCount: Int
+    ) throws -> [[Double]] {
+        let value = try engine.callLuaFunction(ref: jacobianRef, args: [.array(x.map { .number($0) })])
+        let rows = (value.arrayValue ?? []).map { row in
+            (row.arrayValue ?? []).compactMap { $0.numberValue }
+        }
+        guard rows.count == residualCount, rows.allSatisfy({ $0.count == x.count }) else {
+            throw LuaError.runtimeError(
+                "least_squares: jac must return a \(residualCount) x \(x.count) array of numbers "
+                    + "(one row per residual, one column per parameter)")
+        }
+        return rows
+    }
+
+    /// Approximate the Jacobian of the residuals at `x` with central differences.
+    ///
+    /// A column is NaN when the residuals next to `x` cannot be evaluated: the
+    /// function raises an error there, or returns a different number of residuals.
+    /// - Returns: One row per residual, one column per parameter.
+    private static func finiteDifferenceJacobian(
+        _ engine: LuaEngine, _ residualsRef: Int32, at x: [Double], residualCount: Int
+    ) -> [[Double]] {
+        func residuals(shifting parameter: Int, by step: Double) -> [Double]? {
+            var shifted = x
+            shifted[parameter] += step
+            let args = [LuaValue.array(shifted.map { .number($0) })]
+            let value = try? engine.callLuaFunction(ref: residualsRef, args: args)
+            let numbers = value?.arrayValue?.compactMap { $0.numberValue }
+            return numbers?.count == residualCount ? numbers : nil
+        }
+
+        var jacobian = [[Double]](
+            repeating: [Double](repeating: .nan, count: x.count), count: residualCount)
+        for column in x.indices {
+            let step = finiteDifferenceStepScale * max(1, abs(x[column]))
+            let above = residuals(shifting: column, by: step)
+            let below = residuals(shifting: column, by: -step)
+            guard let above, let below else { continue }
+            for row in 0..<residualCount {
+                jacobian[row][column] = (above[row] - below[row]) / (2 * step)
+            }
+        }
+        return jacobian
     }
 
     /// Factory function for curve_fit callback

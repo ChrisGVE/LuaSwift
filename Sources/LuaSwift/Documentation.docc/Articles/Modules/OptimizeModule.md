@@ -222,12 +222,13 @@ Solves a nonlinear least-squares problem using the Levenberg-Marquardt / project
   - `bounds` (table) - Box constraints with sub-fields:
     - `lower` (array) - Lower bounds for each parameter
     - `upper` (array) - Upper bounds for each parameter
+  - `jac` (function) - Function `J(x) -> array of arrays` that provides the `jac` field of the result. Without it, central finite differences are used. The solver itself always uses finite differences
 
 **Returns:** Table with fields:
 - `x` (array) - Optimal parameters
 - `cost` (number) - `0.5 * sum(residuals^2)` at the solution
 - `fun` (array) - Residuals at the solution
-- `jac` (array) - Jacobian placeholder (empty in current implementation)
+- `jac` (array of arrays) - Jacobian of the residuals at the solution, one row per residual and one column per parameter. A finite-difference column is NaN where the residuals next to the solution cannot be evaluated
 - `nfev` (number) - Number of residual evaluations
 - `njev` (number) - Number of Jacobian evaluations
 - `success` (boolean) - Whether the solver converged

@@ -183,10 +183,8 @@ Find roots of systems of equations using Newton's method with line search.
 - `func` - Function returning residuals (takes array of params, returns array of residuals)
 - `x0` - Initial parameter guess (array)
 - `options` (optional) - Table with solver options:
-  - `jac` (function): Jacobian function (optional, computed numerically if not provided)
-  - `xtol` (number): parameter tolerance (default: 1e-8)
-  - `ftol` (number): function value tolerance (default: 1e-8)
-  - `maxiter` (number): maximum iterations (default: 500)
+  - `tol` (number): convergence tolerance (default: 1e-8)
+  - `maxiter` (number): maximum iterations (default: 100)
 
 **Returns:** Table with:
 - `x` - solution parameters (array)
@@ -213,17 +211,6 @@ end
 local result = opt.root(system, {0.5, 0.5})
 print(result.x[1], result.x[2])  -- solution
 print(result.success)            -- true
-
--- With analytical Jacobian
-local function jacobian(params)
-  local x, y = params[1], params[2]
-  return {
-    {2*x, 1},
-    {1, -2*y}
-  }
-end
-
-local result = opt.root(system, {0.5, 0.5}, {jac = jacobian})
 ```
 
 ---
@@ -240,19 +227,17 @@ Solve nonlinear least squares problems using Levenberg-Marquardt algorithm.
 - `fun` - Residual function (takes array of params, returns array of residuals)
 - `x0` - Initial parameter guess (array)
 - `options` (optional) - Table with solver options:
-  - `jac` (function): Jacobian function (optional, computed numerically if not provided)
+  - `jac` (function): returns the Jacobian for an array of params, one row per residual and one column per parameter. It only provides the `jac` field of the result; the solver itself always uses finite differences
   - `ftol` (number): function tolerance (default: 1e-8)
   - `xtol` (number): parameter tolerance (default: 1e-8)
-  - `gtol` (number): gradient tolerance (default: 1e-8)
-  - `max_nfev` (number): max function evaluations (default: 100 * n_params)
+  - `maxiter` (number): maximum iterations (default: 100)
   - `bounds` (table): `{lower={...}, upper={...}}` for parameter bounds
-  - `verbose` (number): verbosity level (default: 0)
 
 **Returns:** Table with:
 - `x` - optimal parameters (array)
 - `cost` - final ||residuals||^2 / 2
 - `fun` - residuals at optimum (array)
-- `jac` - Jacobian at optimum (2D array)
+- `jac` - Jacobian of the residuals at the optimum (2D array, one row per residual): the result of the `jac` option, or central finite differences without it. A finite-difference column is NaN where the residuals next to the optimum cannot be evaluated
 - `success` - convergence status (boolean)
 - `message` - convergence message
 - `nfev` - number of function evaluations
@@ -278,12 +263,13 @@ end
 local result = opt.least_squares(residuals, {1, 1, 0}, {
   ftol = 1e-8,
   xtol = 1e-8,
-  max_nfev = 1000
+  maxiter = 1000
 })
 
 print(result.x[1], result.x[2], result.x[3])  -- fitted parameters
 print(result.cost)                            -- final ||residuals||^2 / 2
 print(result.success)                         -- true
+print(#result.jac, #result.jac[1])            -- 5 3 (residuals x parameters)
 ```
 
 ---

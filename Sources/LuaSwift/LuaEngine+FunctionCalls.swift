@@ -191,6 +191,30 @@ extension LuaEngine {
         luaL_unref(L, LUA_REGISTRYINDEX, ref)
     }
 
+    /// Register a callback that uses its Lua function arguments only during the call.
+    ///
+    /// The engine releases every function reference in the arguments, those inside
+    /// tables included, when the callback returns or throws. The callback must
+    /// neither release them nor keep or return them.
+    internal func registerFunctionReleasingArguments(
+        name: String, callback: @escaping ([LuaValue]) throws -> LuaValue
+    ) {
+        registerFunction(name: name) { [weak self] args in
+            defer { args.forEach { self?.releaseFunctionReferences(in: $0) } }
+            return try callback(args)
+        }
+    }
+
+    /// Release every function reference that `value` holds, at any depth.
+    private func releaseFunctionReferences(in value: LuaValue) {
+        switch value {
+        case .luaFunction(let ref): releaseLuaFunction(ref: ref)
+        case .array(let elements): elements.forEach(releaseFunctionReferences(in:))
+        case .table(let fields): fields.values.forEach(releaseFunctionReferences(in:))
+        default: break
+        }
+    }
+
     /// Execute an action with a Lua function, automatically releasing the reference afterward.
     ///
     /// This is a convenience method for one-shot function calls where you don't need

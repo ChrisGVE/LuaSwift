@@ -61,15 +61,15 @@ public struct IntegrateModule: LuaSwiftModule {
     /// - Throws: An error if the module's Lua setup code fails to run.
     public static func install(in engine: LuaEngine) throws {
         // Register Swift callbacks - use closures that capture the engine
-        engine.registerFunction(name: "_luaswift_integrate_quad", callback: makeQuadCallback(engine))
-        engine.registerFunction(name: "_luaswift_integrate_dblquad", callback: makeDblquadCallback(engine))
-        engine.registerFunction(name: "_luaswift_integrate_tplquad", callback: makeTplquadCallback(engine))
-        engine.registerFunction(name: "_luaswift_integrate_fixed_quad", callback: makeFixedQuadCallback(engine))
-        engine.registerFunction(name: "_luaswift_integrate_romberg", callback: makeRombergCallback(engine))
-        engine.registerFunction(name: "_luaswift_integrate_simps", callback: simpsCallback)
-        engine.registerFunction(name: "_luaswift_integrate_trapz", callback: trapzCallback)
-        engine.registerFunction(name: "_luaswift_integrate_solve_ivp", callback: makeSolveIVPCallback(engine))
-        engine.registerFunction(name: "_luaswift_integrate_odeint", callback: makeOdeintCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_quad", callback: makeQuadCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_dblquad", callback: makeDblquadCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_tplquad", callback: makeTplquadCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_fixed_quad", callback: makeFixedQuadCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_romberg", callback: makeRombergCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_simps", callback: simpsCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_trapz", callback: trapzCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_solve_ivp", callback: makeSolveIVPCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_integrate_odeint", callback: makeOdeintCallback(engine))
 
         // Set up Lua namespace
         try engine.run("""

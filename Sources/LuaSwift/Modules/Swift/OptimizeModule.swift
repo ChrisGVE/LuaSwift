@@ -49,12 +49,12 @@ public struct OptimizeModule: LuaSwiftModule {
     /// - Throws: An error if the module's Lua setup code fails to run.
     public static func install(in engine: LuaEngine) throws {
         // Register Swift callbacks
-        engine.registerFunction(name: "_luaswift_optimize_minimize_scalar", callback: makeMinimizeScalarCallback(engine))
-        engine.registerFunction(name: "_luaswift_optimize_root_scalar", callback: makeRootScalarCallback(engine))
-        engine.registerFunction(name: "_luaswift_optimize_minimize", callback: makeMinimizeCallback(engine))
-        engine.registerFunction(name: "_luaswift_optimize_root", callback: makeRootCallback(engine))
-        engine.registerFunction(name: "_luaswift_optimize_least_squares", callback: makeLeastSquaresCallback(engine))
-        engine.registerFunction(name: "_luaswift_optimize_curve_fit", callback: makeCurveFitCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_optimize_minimize_scalar", callback: makeMinimizeScalarCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_optimize_root_scalar", callback: makeRootScalarCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_optimize_minimize", callback: makeMinimizeCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_optimize_root", callback: makeRootCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_optimize_least_squares", callback: makeLeastSquaresCallback(engine))
+        engine.registerFunctionReleasingArguments(name: "_luaswift_optimize_curve_fit", callback: makeCurveFitCallback(engine))
 
         // Set up Lua namespace
         try engine.run("""
@@ -405,7 +405,6 @@ public struct OptimizeModule: LuaSwiftModule {
             }
 
             let jacobianRef = try jacobianFunctionReference(args.count > 7 ? args[7] : .nil)
-            defer { jacobianRef.map(engine.releaseLuaFunction(ref:)) }
 
             let residuals = makeLuaFunctionVector(engine, funcRef)
 

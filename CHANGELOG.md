@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   option or else from finite differences, and `nfev` and `njev` include its
   evaluation. `docs/modules/optimize.md` no longer lists options of
   `least_squares` and `root` that the module never read.
+- **`math.optimize` and `math.integrate` release the Lua functions they are given.**
+  Each call kept its function, and everything the function refers to, in memory
+  for the lifetime of the engine.
 - **`require("compat")` and `require("serialize")` work for users of the package
   (#33).** The two pure-Lua modules were copied into a resource bundle that no
   code read and that a host could not reach, so both failed with "module not
@@ -35,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   memory limit itself was not affected.
 
 ### Changed
+- The deprecated `ModuleRegistry.install…Module(in:)` functions name their
+  replacement in a form that Xcode can apply as a fix (#25).
 - **NumericSwift 0.3.0 is required when `LUASWIFT_INCLUDE_NUMERICSWIFT=1`**, and
   NumericSwift, ArraySwift and PlotSwift are each held to their minor version,
   because a 0.x package may change its API in a minor release (#31).

@@ -100,19 +100,19 @@ public struct DebugModule: LuaSwiftModule {
     /// - Throws: An error if the module's Lua setup code fails to run.
     public static func install(in engine: LuaEngine) throws {
         // Register log callbacks
-        engine.registerFunction(name: "_luaswift_debug_log_debug", callback: logDebugCallback)
-        engine.registerFunction(name: "_luaswift_debug_log_info", callback: logInfoCallback)
-        engine.registerFunction(name: "_luaswift_debug_log_warn", callback: logWarnCallback)
-        engine.registerFunction(name: "_luaswift_debug_log_error", callback: logErrorCallback)
-        engine.registerFunction(name: "_luaswift_debug_log_setLevel", callback: setLogLevelCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_log_debug", callback: logDebugCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_log_info", callback: logInfoCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_log_warn", callback: logWarnCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_log_error", callback: logErrorCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_log_setLevel", callback: setLogLevelCallback)
 
         // Register console callbacks
-        engine.registerFunction(name: "_luaswift_debug_console_print", callback: consolePrintCallback)
-        engine.registerFunction(name: "_luaswift_debug_console_inspect", callback: consoleInspectCallback)
-        engine.registerFunction(name: "_luaswift_debug_console_trace", callback: consoleTraceCallback)
-        engine.registerFunction(name: "_luaswift_debug_console_time", callback: consoleTimeCallback)
-        engine.registerFunction(name: "_luaswift_debug_console_timeEnd", callback: consoleTimeEndCallback)
-        engine.registerFunction(name: "_luaswift_debug_console_assert", callback: consoleAssertCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_console_print", callback: consolePrintCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_console_inspect", callback: consoleInspectCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_console_trace", callback: consoleTraceCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_console_time", callback: consoleTimeCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_console_timeEnd", callback: consoleTimeEndCallback)
+        engine.registerFunctionReleasingArguments(name: "_luaswift_debug_console_assert", callback: consoleAssertCallback)
 
         // Set up the luaswift.debug namespace
         try engine.run("""

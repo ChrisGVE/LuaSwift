@@ -97,7 +97,8 @@ LuaSwift
     │   ├── tablex       → extends table.*
     │   ├── utf8x        → extends utf8.*
     │   ├── regex        → extends string.* (ICU patterns)
-    │   └── compat       - version compatibility
+    │   ├── compat       - version compatibility
+    │   └── date         - dates and times (LuaDate)
     │
     ├── Data Formats (data)
     │   ├── json

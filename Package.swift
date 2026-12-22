@@ -215,6 +215,7 @@ let package = Package(
             resources: [
                 // Compiled into the binary, see Modules/BundledLuaModules.swift.
                 .embedInCode("LuaModules/compat.lua"),
+                .embedInCode("LuaModules/date.lua"),
                 .embedInCode("LuaModules/serialize.lua"),
             ],
             swiftSettings: {

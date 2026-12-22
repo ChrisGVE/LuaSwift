@@ -21,6 +21,7 @@ These modules extend Lua's built-in libraries.
 | [utf8x](utf8x.md) | `utf8` | Unicode-aware: sub, reverse, width (CJK) |
 | [regex](regex.md) | `string` | ICU regular expressions |
 | [compat](compat.md) | - | Lua version compatibility layer |
+| [date](date.md) | - | Dates and times (LuaDate) |
 
 ```lua
 luaswift.extend_stdlib()

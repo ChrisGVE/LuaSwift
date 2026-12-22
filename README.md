@@ -120,6 +120,7 @@ These modules extend Lua's built-in libraries. After calling `luaswift.extend_st
 | tablex | `table` | `keys`, `values`, `map`, `filter`, `reduce`, `merge`, `deepcopy` |
 | utf8x | `utf8` | `sub`, `reverse`, `upper`, `lower`, `width` (CJK-aware) |
 | compat | - | Lua version compatibility (bit32, unpack, loadstring) |
+| date | - | Dates and times: [LuaDate](https://github.com/Tieske/date), loaded with `require("date")` |
 
 ```lua
 luaswift.extend_stdlib()
@@ -444,6 +445,8 @@ Apache License 2.0. See [LICENSE](LICENSE) for details.
 
 Lua is MIT licensed. See https://www.lua.org/license.html
 
+[LuaDate](https://github.com/Tieske/date), by Jas Latrix and Thijs Schreijer, is MIT licensed and bundled unmodified. An application that ships LuaSwift, commercial or not, must include its copyright and license text, which is in [NOTICE](NOTICE).
+
 ## Acknowledgments
 
 LuaSwift's scientific computing modules are inspired by excellent open-source libraries:
@@ -456,6 +459,7 @@ LuaSwift's scientific computing modules are inspired by excellent open-source li
 
 **Required Dependencies:**
 - [Lua](https://www.lua.org/) - The Lua programming language (bundled)
+- [LuaDate](https://github.com/Tieske/date) - Dates and times for Lua scripts, by Jas Latrix and Thijs Schreijer (bundled)
 - [swift-atomics](https://github.com/apple/swift-atomics) - Lock-free flags for cancellation/debug coordination
 - [Yams](https://github.com/jpsim/Yams) - YAML parsing for Swift
 - [TOMLKit](https://github.com/LebJe/TOMLKit) - TOML parsing for Swift

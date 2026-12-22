@@ -129,6 +129,7 @@ try engine.run("""
 - <doc:TypesModule>
 - <doc:MathExprModule>
 - <doc:CompatModule>
+- <doc:DateModule>
 - <doc:SerializeModule>
 - <doc:DebugModule>
 

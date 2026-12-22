@@ -11,6 +11,7 @@
 //  (#33): no packagePath into the source tree, unlike SerializeModuleTests.
 //
 
+import CryptoKit
 import XCTest
 
 @testable import LuaSwift
@@ -25,7 +26,9 @@ final class BundledLuaModulesTests: XCTestCase {
   func testRequireWorksUnderEveryDocumentedName() throws {
     for configuration in [LuaEngineConfiguration.default, .unrestricted] {
       let engine = try makeEngine(configuration)
-      for name in ["compat", "luaswift.compat", "serialize", "luaswift.serialize"] {
+      for name in [
+        "compat", "luaswift.compat", "serialize", "luaswift.serialize", "date", "luaswift.date",
+      ] {
         XCTAssertEqual(
           try engine.evaluate("return type(require('\(name)'))").stringValue, "table", name)
       }
@@ -69,5 +72,38 @@ final class BundledLuaModulesTests: XCTestCase {
       try engine.evaluate("return require('compat').origin").stringValue, "host")
     XCTAssertEqual(
       try engine.evaluate("return type(require('serialize'))").stringValue, "table")
+  }
+
+  // MARK: - LuaDate
+
+  /// LuaDate ships as its authors released it. NOTICE records the same checksum.
+  func testLuaDateIsTheUnmodifiedRelease() {
+    let digest = SHA256.hash(data: Data(PackageResources.date_lua))
+    XCTAssertEqual(
+      digest.map { String(format: "%02x", $0) }.joined(),
+      "8dc37dc4ed19c5265e46728c54335baba8f211f0122e8568412411dd1a0c06cd")
+  }
+
+  func testLuaDateInSandbox() throws {
+    let engine = try makeEngine()
+    let cases = [
+      ("date('2026-12-22T17:30:00+01:00'):fmt('${iso}')", "2026-12-22T16:30:00"),
+      ("date(1797960600):fmt('${iso}')", "2026-12-22T17:30:00"),
+      ("date('2026-12-22'):adddays(10):fmt('%Y-%m-%d')", "2027-01-01"),
+      ("string.format('%d', date('2026-12-22T17:30:00.123456Z'):getticks())", "123456"),
+      ("string.format('%d', date.diff('2026-12-22', '2026-12-20'):spandays())", "2"),
+      ("tostring(date('2026-12-22') > date('2026-12-20'))", "true"),
+    ]
+    for (expression, expected) in cases {
+      XCTAssertEqual(
+        try engine.evaluate("local date = require('date'); return \(expression)").stringValue,
+        expected, expression)
+    }
+  }
+
+  func testLuaDateIsNotAGlobal() throws {
+    let engine = try makeEngine()
+    XCTAssertEqual(
+      try engine.evaluate("require('date'); return rawget(_G, 'date') == nil").boolValue, true)
   }
 }

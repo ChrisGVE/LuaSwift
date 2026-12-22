@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`require("date")` loads LuaDate 2.2.1**, the date and time module by Jas Latrix
+  and Thijs Schreijer. It is bundled unmodified, works with every supported Lua
+  version and in a sandboxed engine, and is also available as `luaswift.date`. Its
+  MIT license, reproduced in `NOTICE`, must accompany applications that ship LuaSwift.
+
 ### Fixed
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was
   always empty. It now holds the Jacobian at the solution, from the new `jac`

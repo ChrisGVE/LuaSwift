@@ -442,6 +442,17 @@ local ok, err = pcall(function()
 end)
 ```
 
+An error raised by a function that you pass to this module stops the call and reaches your script. The same happens when such a function returns something other than a number, or other than an array of numbers where one is expected.
+
+To count an error as zero, for example at a singular end point, catch it in the function:
+
+```lua
+local value = integrate.quad(function(x)
+    local ok, y = pcall(g, x)
+    return ok and y or 0
+end, 0, 1)
+```
+
 ## Performance Notes
 
 - `quad` uses adaptive Gauss-Kronrod from NumericSwift; suitable for smooth to moderately oscillatory integrands.

@@ -131,17 +131,18 @@ public struct OptimizeModule: LuaSwiftModule {
                 options = options or {}
                 -- Lua 5.1 compatibility: unpack vs table.unpack
                 local unpack_func = table.unpack or unpack
-                -- Wrap function to support expanded form: f(x, a, b, c) -> f(x, params)
-                local wrapped_func = function(x, params)
-                    -- Try expanded form first (f(x, a, b, c, ...))
-                    local success, result = pcall(function()
-                        return func(x, unpack_func(params))
-                    end)
-                    if success then
-                        return result
-                    end
-                    -- Fall back to array form (f(x, params))
-                    return func(x, params)
+                -- The first call that works decides which convention func uses, so that
+                -- a later error is reported and not mistaken for the wrong convention.
+                local function expanded(x, params) return func(x, unpack_func(params)) end
+                local model
+                local function wrapped_func(x, params)
+                    if model then return model(x, params) end
+                    local ok, result = pcall(expanded, x, params)
+                    if ok then model = expanded return result end
+                    local ok_array, array_result = pcall(func, x, params)
+                    if ok_array then model = func return array_result end
+                    error("curve_fit: func failed as f(x, a, b, ...): " .. tostring(result)
+                        .. "; and as f(x, params): " .. tostring(array_result), 0)
                 end
                 local result = _luaswift_optimize_curve_fit(wrapped_func, xdata, ydata, p0,
                     options.ftol or 1e-8,
@@ -175,47 +176,6 @@ public struct OptimizeModule: LuaSwiftModule {
 
     // MARK: - Lua Callbacks
 
-    /// Helper to create a Swift closure from a Lua function reference (1D)
-    private static func makeLuaFunction1D(_ engine: LuaEngine, _ funcRef: Int32) -> (Double) -> Double {
-        return { x in
-            do {
-                let result = try engine.callLuaFunction(ref: funcRef, args: [.number(x)])
-                return result.numberValue ?? 0
-            } catch {
-                return 0
-            }
-        }
-    }
-
-    /// Helper to create a Swift closure from a Lua function reference (nD)
-    private static func makeLuaFunctionND(_ engine: LuaEngine, _ funcRef: Int32) -> ([Double]) -> Double {
-        return { x in
-            do {
-                let xLua = LuaValue.array(x.map { .number($0) })
-                let result = try engine.callLuaFunction(ref: funcRef, args: [xLua])
-                return result.numberValue ?? 0
-            } catch {
-                return 0
-            }
-        }
-    }
-
-    /// Helper to create a Swift closure from a Lua function reference (vector-valued)
-    private static func makeLuaFunctionVector(_ engine: LuaEngine, _ funcRef: Int32) -> ([Double]) -> [Double] {
-        return { x in
-            do {
-                let xLua = LuaValue.array(x.map { .number($0) })
-                let result = try engine.callLuaFunction(ref: funcRef, args: [xLua])
-                if let arr = result.arrayValue {
-                    return arr.compactMap { $0.numberValue }
-                }
-                return x
-            } catch {
-                return x
-            }
-        }
-    }
-
     /// Factory function for minimize_scalar callback
     private static func makeMinimizeScalarCallback(_ engine: LuaEngine) -> ([LuaValue]) throws -> LuaValue {
         return { args in
@@ -230,13 +190,14 @@ public struct OptimizeModule: LuaSwiftModule {
             let xtol = args.count > 4 ? args[4].numberValue ?? optimDefaultXTol : optimDefaultXTol
             let maxiter = args.count > 5 ? Int(args[5].numberValue ?? Double(optimDefaultMaxIter)) : optimDefaultMaxIter
 
-            let f = makeLuaFunction1D(engine, funcRef)
+            let functions = SolverFunctionCaller(engine: engine)
+            let f: (Double) -> Double = { functions.number(funcRef, [$0]) }
             let result: MinimizeScalarResult
 
             if method.lowercased() == "golden" {
-                result = NumericSwift.goldenSection(f, a: a, b: b, xtol: xtol, maxiter: maxiter)
+                result = try functions.result { NumericSwift.goldenSection(f, a: a, b: b, xtol: xtol, maxiter: maxiter) }
             } else {
-                result = NumericSwift.brent(f, a: a, b: b, xtol: xtol, maxiter: maxiter)
+                result = try functions.result { NumericSwift.brent(f, a: a, b: b, xtol: xtol, maxiter: maxiter) }
             }
 
             return .table([
@@ -266,7 +227,8 @@ public struct OptimizeModule: LuaSwiftModule {
             let xtol = args.count > 6 ? args[6].numberValue ?? optimDefaultXTol : optimDefaultXTol
             let maxiter = args.count > 7 ? Int(args[7].numberValue ?? 100) : 100
 
-            let f = makeLuaFunction1D(engine, funcRef)
+            let functions = SolverFunctionCaller(engine: engine)
+            let f: (Double) -> Double = { functions.number(funcRef, [$0]) }
             let result: RootScalarResult
 
             switch method.lowercased() {
@@ -274,23 +236,23 @@ public struct OptimizeModule: LuaSwiftModule {
                 guard let aVal = a, let bVal = b else {
                     throw LuaError.runtimeError("bisect requires bracket=[a,b]")
                 }
-                result = NumericSwift.bisect(f, a: aVal, b: bVal, xtol: xtol, maxiter: maxiter)
+                result = try functions.result { NumericSwift.bisect(f, a: aVal, b: bVal, xtol: xtol, maxiter: maxiter) }
             case "newton":
                 guard let x0Val = x0 else {
                     throw LuaError.runtimeError("newton requires x0")
                 }
-                result = NumericSwift.newton(f, x0: x0Val, xtol: xtol, maxiter: maxiter)
+                result = try functions.result { NumericSwift.newton(f, x0: x0Val, xtol: xtol, maxiter: maxiter) }
             case "secant":
                 guard let x0Val = x0 else {
                     throw LuaError.runtimeError("secant requires x0")
                 }
-                result = NumericSwift.secant(f, x0: x0Val, x1: x1, xtol: xtol, maxiter: maxiter)
+                result = try functions.result { NumericSwift.secant(f, x0: x0Val, x1: x1, xtol: xtol, maxiter: maxiter) }
             default:
                 // Default to bisect if bracket provided, newton if x0 provided
                 if let aVal = a, let bVal = b {
-                    result = NumericSwift.bisect(f, a: aVal, b: bVal, xtol: xtol, maxiter: maxiter)
+                    result = try functions.result { NumericSwift.bisect(f, a: aVal, b: bVal, xtol: xtol, maxiter: maxiter) }
                 } else if let x0Val = x0 {
-                    result = NumericSwift.newton(f, x0: x0Val, xtol: xtol, maxiter: maxiter)
+                    result = try functions.result { NumericSwift.newton(f, x0: x0Val, xtol: xtol, maxiter: maxiter) }
                 } else {
                     throw LuaError.runtimeError("root_scalar requires either bracket or x0")
                 }
@@ -325,8 +287,12 @@ public struct OptimizeModule: LuaSwiftModule {
             let ftol = args.count > 4 ? args[4].numberValue ?? optimDefaultFTol : optimDefaultFTol
             let maxiter = args.count > 5 ? (args[5].isNil ? nil : Int(args[5].numberValue ?? 0)) : nil
 
-            let f = makeLuaFunctionND(engine, funcRef)
-            let result = NumericSwift.nelderMead(f, x0: x0, xtol: xtol, ftol: ftol, maxiter: maxiter)
+            let functions = SolverFunctionCaller(engine: engine)
+            let result = try functions.result {
+                NumericSwift.nelderMead(
+                    { functions.number(funcRef, [.array($0.map { .number($0) })]) { $0.numberValue } },
+                    x0: x0, xtol: xtol, ftol: ftol, maxiter: maxiter)
+            }
 
             return .table([
                 "x": .array(result.x.map { .number($0) }),
@@ -356,8 +322,12 @@ public struct OptimizeModule: LuaSwiftModule {
             let tol = args.count > 3 ? args[3].numberValue ?? optimDefaultXTol : optimDefaultXTol
             let maxiter = args.count > 4 ? Int(args[4].numberValue ?? Double(optimDefaultMaxIter)) : optimDefaultMaxIter
 
-            let f = makeLuaFunctionVector(engine, funcRef)
-            let result = NumericSwift.newtonMulti(f, x0: x0, tol: tol, maxiter: maxiter)
+            let functions = SolverFunctionCaller(engine: engine)
+            let result = try functions.result {
+                NumericSwift.newtonMulti(
+                    { functions.vector(funcRef, [.array($0.map { .number($0) })], fallbackCount: $0.count) },
+                    x0: x0, tol: tol, maxiter: maxiter)
+            }
 
             return .table([
                 "x": .array(result.x.map { .number($0) }),
@@ -406,10 +376,14 @@ public struct OptimizeModule: LuaSwiftModule {
 
             let jacobianRef = try jacobianFunctionReference(args.count > 7 ? args[7] : .nil)
 
-            let residuals = makeLuaFunctionVector(engine, funcRef)
+            let functions = SolverFunctionCaller(engine: engine)
+            let residuals: ([Double]) -> [Double] = { functions.vector(funcRef, [.array($0.map { .number($0) })], fallbackCount: $0.count) }
 
             // Use NumericSwift's native bounds support (Projected Levenberg-Marquardt)
-            let result = NumericSwift.leastSquares(residuals, x0: x0, bounds: bounds, ftol: ftol, xtol: xtol, maxiter: maxiter)
+            let result = try functions.result {
+                NumericSwift.leastSquares(
+                    residuals, x0: x0, bounds: bounds, ftol: ftol, xtol: xtol, maxiter: maxiter)
+            }
 
             // The solver does not return its Jacobian, so evaluate it at the solution.
             let jacobian: [[Double]]
@@ -418,8 +392,10 @@ public struct OptimizeModule: LuaSwiftModule {
                 jacobian = try callJacobianFunction(
                     engine, jacobianRef, at: result.x, residualCount: result.fun.count)
             } else {
-                jacobian = finiteDifferenceJacobian(
-                    engine, funcRef, at: result.x, residualCount: result.fun.count)
+                jacobian = try functions.result {
+                    finiteDifferenceJacobian(
+                        of: residuals, at: result.x, residualCount: result.fun.count)
+                }
                 nfev += 2 * result.x.count
             }
 
@@ -471,28 +447,25 @@ public struct OptimizeModule: LuaSwiftModule {
 
     /// Approximate the Jacobian of the residuals at `x` with central differences.
     ///
-    /// A column is NaN when the residuals next to `x` cannot be evaluated: the
-    /// function raises an error there, or returns a different number of residuals.
+    /// A column is NaN when the function returns a different number of residuals
+    /// next to `x`.
     /// - Returns: One row per residual, one column per parameter.
     private static func finiteDifferenceJacobian(
-        _ engine: LuaEngine, _ residualsRef: Int32, at x: [Double], residualCount: Int
+        of residuals: ([Double]) -> [Double], at x: [Double], residualCount: Int
     ) -> [[Double]] {
-        func residuals(shifting parameter: Int, by step: Double) -> [Double]? {
+        func shiftedResiduals(_ parameter: Int, by step: Double) -> [Double] {
             var shifted = x
             shifted[parameter] += step
-            let args = [LuaValue.array(shifted.map { .number($0) })]
-            let value = try? engine.callLuaFunction(ref: residualsRef, args: args)
-            let numbers = value?.arrayValue?.compactMap { $0.numberValue }
-            return numbers?.count == residualCount ? numbers : nil
+            return residuals(shifted)
         }
 
         var jacobian = [[Double]](
             repeating: [Double](repeating: .nan, count: x.count), count: residualCount)
         for column in x.indices {
             let step = finiteDifferenceStepScale * max(1, abs(x[column]))
-            let above = residuals(shifting: column, by: step)
-            let below = residuals(shifting: column, by: -step)
-            guard let above, let below else { continue }
+            let above = shiftedResiduals(column, by: step)
+            let below = shiftedResiduals(column, by: -step)
+            guard above.count == residualCount, below.count == residualCount else { continue }
             for row in 0..<residualCount {
                 jacobian[row][column] = (above[row] - below[row]) / (2 * step)
             }
@@ -526,19 +499,16 @@ public struct OptimizeModule: LuaSwiftModule {
             let xtol = args.count > 5 ? args[5].numberValue ?? 1e-8 : 1e-8
             let maxiter = args.count > 6 ? Int(args[6].numberValue ?? 100) : 100
 
-            // Create model function that calls Lua: f(params, x) -> y
+            // The Lua function takes x first, then the parameters.
+            let functions = SolverFunctionCaller(engine: engine)
             let modelFunc: ([Double], Double) -> Double = { params, x in
-                do {
-                    let paramsLua = LuaValue.array(params.map { .number($0) })
-                    // Lua function expects (x, params) - x first, then params array
-                    let result = try engine.callLuaFunction(ref: funcRef, args: [.number(x), paramsLua])
-                    return result.numberValue ?? 0
-                } catch {
-                    return 0
-                }
+                functions.number(funcRef, [.number(x), .array(params.map { .number($0) })]) { $0.numberValue }
             }
 
-            let (popt, pcov, info) = NumericSwift.curveFit(modelFunc, xdata: xdata, ydata: ydata, p0: p0, ftol: ftol, xtol: xtol, maxiter: maxiter)
+            let (popt, pcov, info) = try functions.result {
+                NumericSwift.curveFit(
+                    modelFunc, xdata: xdata, ydata: ydata, p0: p0, ftol: ftol, xtol: xtol, maxiter: maxiter)
+            }
 
             // Return as multiple values: popt, pcov, info
             let poptLua = LuaValue.array(popt.map { .number($0) })

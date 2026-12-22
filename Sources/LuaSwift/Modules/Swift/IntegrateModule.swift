@@ -187,18 +187,6 @@ public struct IntegrateModule: LuaSwiftModule {
 
     // MARK: - Lua Callbacks
 
-    /// Helper to create a Swift closure from a Lua function reference
-    private static func makeLuaFunction(_ engine: LuaEngine, _ funcRef: Int32) -> (Double) -> Double {
-        return { x in
-            do {
-                let result = try engine.callLuaFunction(ref: funcRef, args: [.number(x)])
-                return result.numberValue ?? 0
-            } catch {
-                return 0
-            }
-        }
-    }
-
     /// Factory function for quad callback
     /// Supports both real and complex-valued integrands.
     /// Complex integrands return {re=..., im=...} tables; result is {re=..., im=...}.
@@ -217,42 +205,33 @@ public struct IntegrateModule: LuaSwiftModule {
 
             // Sample the function at midpoint to detect if it returns complex values
             let midpoint = (a + b) / 2.0
-            let sampleResult: LuaValue
-            do {
-                sampleResult = try engine.callLuaFunction(ref: funcRef, args: [.number(midpoint)])
-            } catch {
-                throw LuaError.runtimeError("quad: error evaluating integrand")
-            }
+            let sampleResult = try engine.callLuaFunction(ref: funcRef, args: [.number(midpoint)])
+            let functions = SolverFunctionCaller(engine: engine)
 
             // Check if result is a complex table {re=..., im=...}
             if let table = sampleResult.tableValue,
                table["re"]?.numberValue != nil || table["im"]?.numberValue != nil {
                 // Complex integrand: integrate real and imaginary parts separately
-                let fReal: (Double) -> Double = { x in
-                    do {
-                        let result = try engine.callLuaFunction(ref: funcRef, args: [.number(x)])
-                        if let t = result.tableValue {
-                            return t["re"]?.numberValue ?? 0
+                // A real number is accepted too, as a complex number without imaginary part.
+                func part(_ name: String, ofReal real: @escaping (Double) -> Double) -> (Double) -> Double {
+                    return { x in
+                        functions.number(funcRef, [.number(x)]) { result in
+                            if let number = result.numberValue { return real(number) }
+                            guard let table = result.tableValue,
+                                  table["re"] != nil || table["im"] != nil else { return nil }
+                            return table[name].map { $0.numberValue } ?? 0
                         }
-                        return result.numberValue ?? 0
-                    } catch {
-                        return 0
-                    }
-                }
-                let fImag: (Double) -> Double = { x in
-                    do {
-                        let result = try engine.callLuaFunction(ref: funcRef, args: [.number(x)])
-                        if let t = result.tableValue {
-                            return t["im"]?.numberValue ?? 0
-                        }
-                        return 0
-                    } catch {
-                        return 0
                     }
                 }
 
-                let resultReal = NumericSwift.quad(fReal, a, b, epsabs: epsabs, epsrel: epsrel, limit: limit)
-                let resultImag = NumericSwift.quad(fImag, a, b, epsabs: epsabs, epsrel: epsrel, limit: limit)
+                let resultReal = try functions.result {
+                    NumericSwift.quad(
+                        part("re", ofReal: { $0 }), a, b, epsabs: epsabs, epsrel: epsrel, limit: limit)
+                }
+                let resultImag = try functions.result {
+                    NumericSwift.quad(
+                        part("im", ofReal: { _ in 0 }), a, b, epsabs: epsabs, epsrel: epsrel, limit: limit)
+                }
 
                 // Return complex result with combined error estimate
                 let combinedError = sqrt(resultReal.error * resultReal.error + resultImag.error * resultImag.error)
@@ -263,8 +242,10 @@ public struct IntegrateModule: LuaSwiftModule {
                 ])
             } else {
                 // Real integrand
-                let f = makeLuaFunction(engine, funcRef)
-                let result = NumericSwift.quad(f, a, b, epsabs: epsabs, epsrel: epsrel, limit: limit)
+                let result = try functions.result {
+                    NumericSwift.quad(
+                        { functions.number(funcRef, [$0]) }, a, b, epsabs: epsabs, epsrel: epsrel, limit: limit)
+                }
 
                 return .table([
                     "value": .number(result.value),
@@ -288,6 +269,8 @@ public struct IntegrateModule: LuaSwiftModule {
             let epsabs = args.count > 5 ? args[5].numberValue ?? quadDefaultEpsAbs : quadDefaultEpsAbs
             let epsrel = args.count > 6 ? args[6].numberValue ?? quadDefaultEpsRel : quadDefaultEpsRel
 
+            let functions = SolverFunctionCaller(engine: engine)
+
             // ya and yb can be numbers or functions
             let yaFunc: (Double) -> Double
             let ybFunc: (Double) -> Double
@@ -295,7 +278,7 @@ public struct IntegrateModule: LuaSwiftModule {
             if let yaNum = args[3].numberValue {
                 yaFunc = { _ in yaNum }
             } else if case .luaFunction(let ref) = args[3] {
-                yaFunc = makeLuaFunction(engine, ref)
+                yaFunc = { functions.number(ref, [$0]) }
             } else {
                 throw LuaError.runtimeError("dblquad: ya must be number or function")
             }
@@ -303,21 +286,16 @@ public struct IntegrateModule: LuaSwiftModule {
             if let ybNum = args[4].numberValue {
                 ybFunc = { _ in ybNum }
             } else if case .luaFunction(let ref) = args[4] {
-                ybFunc = makeLuaFunction(engine, ref)
+                ybFunc = { functions.number(ref, [$0]) }
             } else {
                 throw LuaError.runtimeError("dblquad: yb must be number or function")
             }
 
-            let f: (Double, Double) -> Double = { y, x in
-                do {
-                    let result = try engine.callLuaFunction(ref: funcRef, args: [.number(y), .number(x)])
-                    return result.numberValue ?? 0
-                } catch {
-                    return 0
-                }
+            let result = try functions.result {
+                NumericSwift.dblquad(
+                    { functions.number(funcRef, [$0, $1]) },  // f(y, x)
+                    xa: xa, xb: xb, ya: yaFunc, yb: ybFunc, epsabs: epsabs, epsrel: epsrel)
             }
-
-            let result = NumericSwift.dblquad(f, xa: xa, xb: xb, ya: yaFunc, yb: ybFunc, epsabs: epsabs, epsrel: epsrel)
 
             return .table([
                 "value": .number(result.value),
@@ -340,6 +318,8 @@ public struct IntegrateModule: LuaSwiftModule {
             let epsabs = args.count > 7 ? args[7].numberValue ?? quadDefaultEpsAbs : quadDefaultEpsAbs
             let epsrel = args.count > 8 ? args[8].numberValue ?? quadDefaultEpsRel : quadDefaultEpsRel
 
+            let functions = SolverFunctionCaller(engine: engine)
+
             // Parse ya, yb (functions of x or constants)
             let yaFunc: (Double) -> Double
             let ybFunc: (Double) -> Double
@@ -347,7 +327,7 @@ public struct IntegrateModule: LuaSwiftModule {
             if let yaNum = args[3].numberValue {
                 yaFunc = { _ in yaNum }
             } else if case .luaFunction(let ref) = args[3] {
-                yaFunc = makeLuaFunction(engine, ref)
+                yaFunc = { functions.number(ref, [$0]) }
             } else {
                 throw LuaError.runtimeError("tplquad: ya must be number or function")
             }
@@ -355,7 +335,7 @@ public struct IntegrateModule: LuaSwiftModule {
             if let ybNum = args[4].numberValue {
                 ybFunc = { _ in ybNum }
             } else if case .luaFunction(let ref) = args[4] {
-                ybFunc = makeLuaFunction(engine, ref)
+                ybFunc = { functions.number(ref, [$0]) }
             } else {
                 throw LuaError.runtimeError("tplquad: yb must be number or function")
             }
@@ -367,14 +347,7 @@ public struct IntegrateModule: LuaSwiftModule {
             if let zaNum = args[5].numberValue {
                 zaFunc = { _, _ in zaNum }
             } else if case .luaFunction(let ref) = args[5] {
-                zaFunc = { x, y in
-                    do {
-                        let result = try engine.callLuaFunction(ref: ref, args: [.number(x), .number(y)])
-                        return result.numberValue ?? 0
-                    } catch {
-                        return 0
-                    }
-                }
+                zaFunc = { functions.number(ref, [$0, $1]) }
             } else {
                 throw LuaError.runtimeError("tplquad: za must be number or function")
             }
@@ -382,28 +355,17 @@ public struct IntegrateModule: LuaSwiftModule {
             if let zbNum = args[6].numberValue {
                 zbFunc = { _, _ in zbNum }
             } else if case .luaFunction(let ref) = args[6] {
-                zbFunc = { x, y in
-                    do {
-                        let result = try engine.callLuaFunction(ref: ref, args: [.number(x), .number(y)])
-                        return result.numberValue ?? 0
-                    } catch {
-                        return 0
-                    }
-                }
+                zbFunc = { functions.number(ref, [$0, $1]) }
             } else {
                 throw LuaError.runtimeError("tplquad: zb must be number or function")
             }
 
-            let f: (Double, Double, Double) -> Double = { z, y, x in
-                do {
-                    let result = try engine.callLuaFunction(ref: funcRef, args: [.number(z), .number(y), .number(x)])
-                    return result.numberValue ?? 0
-                } catch {
-                    return 0
-                }
+            let result = try functions.result {
+                NumericSwift.tplquad(
+                    { functions.number(funcRef, [$0, $1, $2]) },  // f(z, y, x)
+                    xa: xa, xb: xb, ya: yaFunc, yb: ybFunc, za: zaFunc, zb: zbFunc,
+                    epsabs: epsabs, epsrel: epsrel)
             }
-
-            let result = NumericSwift.tplquad(f, xa: xa, xb: xb, ya: yaFunc, yb: ybFunc, za: zaFunc, zb: zbFunc, epsabs: epsabs, epsrel: epsrel)
 
             return .table([
                 "value": .number(result.value),
@@ -425,8 +387,10 @@ public struct IntegrateModule: LuaSwiftModule {
 
             let n = args.count > 3 ? Int(args[3].numberValue ?? 5) : 5
 
-            let f = makeLuaFunction(engine, funcRef)
-            let result = NumericSwift.fixedQuad(f, a, b, n: n)
+            let functions = SolverFunctionCaller(engine: engine)
+            let result = try functions.result {
+                NumericSwift.fixedQuad({ functions.number(funcRef, [$0]) }, a, b, n: n)
+            }
 
             return .number(result)
         }
@@ -445,8 +409,10 @@ public struct IntegrateModule: LuaSwiftModule {
             let tol = args.count > 3 ? args[3].numberValue ?? 1e-8 : 1e-8
             let divmax = args.count > 4 ? Int(args[4].numberValue ?? 10) : 10
 
-            let f = makeLuaFunction(engine, funcRef)
-            let result = NumericSwift.romberg(f, a, b, tol: tol, divmax: divmax)
+            let functions = SolverFunctionCaller(engine: engine)
+            let result = try functions.result {
+                NumericSwift.romberg({ functions.number(funcRef, [$0]) }, a, b, tol: tol, divmax: divmax)
+            }
 
             return .table([
                 "value": .number(result.value),
@@ -524,21 +490,17 @@ public struct IntegrateModule: LuaSwiftModule {
             let atol = args.count > 7 ? args[7].numberValue ?? 1e-6 : 1e-6
             let firstStep: Double? = args.count > 8 ? args[8].numberValue : nil
 
+            let functions = SolverFunctionCaller(engine: engine)
             let f: ([Double], Double) -> [Double] = { y, t in
-                do {
-                    let yLua = LuaValue.array(y.map { .number($0) })
-                    let result = try engine.callLuaFunction(ref: funcRef, args: [.number(t), yLua])
-                    if let arr = result.arrayValue {
-                        return arr.compactMap { $0.numberValue }
-                    }
-                    return y
-                } catch {
-                    return y
-                }
+                functions.vector(
+                    funcRef, [.number(t), .array(y.map { .number($0) })], fallbackCount: y.count)
             }
 
-            let result = NumericSwift.solveIVP(f, tSpan: (t0, tf), y0: y0, method: method, tEval: tEval,
-                                               maxStep: maxStep, rtol: rtol, atol: atol, firstStep: firstStep)
+            let result = try functions.result {
+                NumericSwift.solveIVP(
+                    f, tSpan: (t0, tf), y0: y0, method: method, tEval: tEval,
+                    maxStep: maxStep, rtol: rtol, atol: atol, firstStep: firstStep)
+            }
 
             return .table([
                 "t": .array(result.t.map { .number($0) }),
@@ -580,23 +542,17 @@ public struct IntegrateModule: LuaSwiftModule {
             var nfev = 0
 
             // odeint uses func(y, t, ...) not func(t, y)
+            let functions = SolverFunctionCaller(engine: engine)
             let f: ([Double], Double) -> [Double] = { y, tVal in
                 nfev += 1
-                do {
-                    let yLua = LuaValue.array(y.map { .number($0) })
-                    var funcArgs: [LuaValue] = [yLua, .number(tVal)]
-                    funcArgs.append(contentsOf: extraArgs)
-                    let result = try engine.callLuaFunction(ref: funcRef, args: funcArgs)
-                    if let arr = result.arrayValue {
-                        return arr.compactMap { $0.numberValue }
-                    }
-                    return y
-                } catch {
-                    return y
-                }
+                return functions.vector(
+                    funcRef, [.array(y.map { .number($0) }), .number(tVal)] + extraArgs,
+                    fallbackCount: y.count)
             }
 
-            let result = NumericSwift.odeint(f, y0: y0, t: t, rtol: rtol, atol: atol)
+            let result = try functions.result {
+                NumericSwift.odeint(f, y0: y0, t: t, rtol: rtol, atol: atol)
+            }
 
             let yResult = LuaValue.array(result.map { row in .array(row.map { .number($0) }) })
 

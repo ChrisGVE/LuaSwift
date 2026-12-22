@@ -228,7 +228,7 @@ Solves a nonlinear least-squares problem using the Levenberg-Marquardt / project
 - `x` (array) - Optimal parameters
 - `cost` (number) - `0.5 * sum(residuals^2)` at the solution
 - `fun` (array) - Residuals at the solution
-- `jac` (array of arrays) - Jacobian of the residuals at the solution, one row per residual and one column per parameter. A finite-difference column is NaN where the residuals next to the solution cannot be evaluated
+- `jac` (array of arrays) - Jacobian of the residuals at the solution, one row per residual and one column per parameter. A finite-difference column is NaN where the number of residuals changes next to the solution
 - `nfev` (number) - Number of residual evaluations
 - `njev` (number) - Number of Jacobian evaluations
 - `success` (boolean) - Whether the solver converged
@@ -401,6 +401,10 @@ local result = opt.least_squares(decay_residuals, {5, 0.3}, {
 })
 print(string.format("A = %.4f, k = %.4f", result.x[1], result.x[2]))
 ```
+
+## Error Handling
+
+An error raised by a function that you pass to this module stops the call and reaches your script. The same happens when such a function returns something other than a number, or other than an array of numbers where one is expected.
 
 ## Algorithm Notes
 

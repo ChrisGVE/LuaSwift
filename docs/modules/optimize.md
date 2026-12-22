@@ -2,6 +2,8 @@
 
 [← Module Index](index.md) | [Documentation](../index.md)
 
+An error raised by a function that you pass to this module stops the call and reaches your script. The same happens when such a function returns something other than a number, or other than an array of numbers where one is expected.
+
 ---
 
 **Namespace:** `luaswift.optimize` | **Global:** `math.optimize` (after extend_stdlib)
@@ -237,7 +239,7 @@ Solve nonlinear least squares problems using Levenberg-Marquardt algorithm.
 - `x` - optimal parameters (array)
 - `cost` - final ||residuals||^2 / 2
 - `fun` - residuals at optimum (array)
-- `jac` - Jacobian of the residuals at the optimum (2D array, one row per residual): the result of the `jac` option, or central finite differences without it. A finite-difference column is NaN where the residuals next to the optimum cannot be evaluated
+- `jac` - Jacobian of the residuals at the optimum (2D array, one row per residual): the result of the `jac` option, or central finite differences without it. A finite-difference column is NaN where the number of residuals changes next to the optimum
 - `success` - convergence status (boolean)
 - `message` - convergence message
 - `nfev` - number of function evaluations

@@ -603,11 +603,11 @@ final class OptimizeModuleTests: XCTestCase {
         XCTAssertEqual(result.numberValue, 0)
     }
 
-    func testLeastSquaresJacobianIsNaNWhereTheResidualsCannotBeEvaluated() throws {
-        // The solver cannot leave p1 = 0; just below it, the residuals raise an error.
+    func testLeastSquaresJacobianIsNaNWhereTheNumberOfResidualsChanges() throws {
+        // The solver gives up at p1 = 0; just below it, there is one residual less.
         let result = try engine.evaluate("""
             local function residuals(p)
-                if p[1] < 0 then error("outside the domain") end
+                if p[1] < 0 then return {p[2]} end
                 return {p[1], p[2] - 3}
             end
             local jac = math.optimize.least_squares(residuals, {0, 3}).jac

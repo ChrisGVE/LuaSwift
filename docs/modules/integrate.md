@@ -2,6 +2,8 @@
 
 [← Module Index](index.md) | [Documentation](../index.md)
 
+An error raised by a function that you pass to this module stops the call and reaches your script. The same happens when such a function returns something other than a number, or other than an array of numbers where one is expected.
+
 ---
 
 **Namespace:** `luaswift.integrate` | **Global:** `math.integrate` (after extend_stdlib)

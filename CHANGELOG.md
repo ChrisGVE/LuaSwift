@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   memory limit itself was not affected.
 
 ### Changed
+- **`math.optimize` and `math.integrate` raise the errors of the functions they are
+  given (#37).** An error in such a function, or a return value that is not a number
+  (or an array of numbers, where one is expected), used to count as `0` or as the
+  input, so that a broken function gave a plausible result. A script that relies on
+  an error counting as `0` must now catch it: `pcall` the function and return `0`.
 - The deprecated `ModuleRegistry.install…Module(in:)` functions name their
   replacement in a form that Xcode can apply as a fix (#25).
 - **NumericSwift 0.3.0 is required when `LUASWIFT_INCLUDE_NUMERICSWIFT=1`**, and

@@ -52,7 +52,7 @@
       engine.registerFunction(name: "_luaswift_array_from_polar", callback: fromPolarCallback)
 
       // Register complex property accessors
-      engine.registerFunction(name: "_luaswift_array_dtype", callback: dtypeCallback)
+      engine.registerFunction(name: "_luaswift_array_dtype", callback: dtypeIncludingDates(dtypeCallback))
       engine.registerFunction(name: "_luaswift_array_iscomplex", callback: isComplexCallback)
       engine.registerFunction(name: "_luaswift_array_real", callback: realPartCallback)
       engine.registerFunction(name: "_luaswift_array_imag", callback: imagPartCallback)
@@ -60,22 +60,22 @@
       engine.registerFunction(name: "_luaswift_array_arg", callback: argCallback)
 
       // Register property accessors
-      engine.registerFunction(name: "_luaswift_array_shape", callback: shapeCallback)
-      engine.registerFunction(name: "_luaswift_array_ndim", callback: ndimCallback)
-      engine.registerFunction(name: "_luaswift_array_size", callback: sizeCallback)
-      engine.registerFunction(name: "_luaswift_array_get", callback: getCallback)
-      engine.registerFunction(name: "_luaswift_array_set", callback: setCallback)
+      engine.registerFunction(name: "_luaswift_array_shape", callback: acceptingDates(.numbers, shapeCallback))
+      engine.registerFunction(name: "_luaswift_array_ndim", callback: acceptingDates(.numbers, ndimCallback))
+      engine.registerFunction(name: "_luaswift_array_size", callback: acceptingDates(.numbers, sizeCallback))
+      engine.registerFunction(name: "_luaswift_array_get", callback: acceptingDates(.numbers, getCallback))
+      engine.registerFunction(name: "_luaswift_array_set", callback: acceptingDates(.dates, setCallback))
 
       // Register reshaping operations
-      engine.registerFunction(name: "_luaswift_array_reshape", callback: reshapeCallback)
-      engine.registerFunction(name: "_luaswift_array_flatten", callback: flattenCallback)
-      engine.registerFunction(name: "_luaswift_array_squeeze", callback: squeezeCallback)
-      engine.registerFunction(name: "_luaswift_array_expand_dims", callback: expandDimsCallback)
-      engine.registerFunction(name: "_luaswift_array_transpose", callback: transposeCallback)
+      engine.registerFunction(name: "_luaswift_array_reshape", callback: acceptingDates(.dates, reshapeCallback))
+      engine.registerFunction(name: "_luaswift_array_flatten", callback: acceptingDates(.dates, flattenCallback))
+      engine.registerFunction(name: "_luaswift_array_squeeze", callback: acceptingDates(.dates, squeezeCallback))
+      engine.registerFunction(name: "_luaswift_array_expand_dims", callback: acceptingDates(.dates, expandDimsCallback))
+      engine.registerFunction(name: "_luaswift_array_transpose", callback: acceptingDates(.dates, transposeCallback))
 
       // Register arithmetic operations
-      engine.registerFunction(name: "_luaswift_array_add", callback: addCallback)
-      engine.registerFunction(name: "_luaswift_array_sub", callback: subCallback)
+      engine.registerFunction(name: "_luaswift_array_add", callback: addingDates(addCallback))
+      engine.registerFunction(name: "_luaswift_array_sub", callback: subtractingDates(subCallback))
       engine.registerFunction(name: "_luaswift_array_mul", callback: mulCallback)
       engine.registerFunction(name: "_luaswift_array_div", callback: divCallback)
       engine.registerFunction(name: "_luaswift_array_pow", callback: powCallback)
@@ -125,23 +125,23 @@
       engine.registerFunction(name: "_luaswift_array_mean", callback: meanCallback)
       engine.registerFunction(name: "_luaswift_array_std", callback: stdCallback)
       engine.registerFunction(name: "_luaswift_array_var", callback: varCallback)
-      engine.registerFunction(name: "_luaswift_array_min", callback: minCallback)
-      engine.registerFunction(name: "_luaswift_array_max", callback: maxCallback)
-      engine.registerFunction(name: "_luaswift_array_argmin", callback: argminCallback)
-      engine.registerFunction(name: "_luaswift_array_argmax", callback: argmaxCallback)
+      engine.registerFunction(name: "_luaswift_array_min", callback: acceptingDates(.dates, minCallback))
+      engine.registerFunction(name: "_luaswift_array_max", callback: acceptingDates(.dates, maxCallback))
+      engine.registerFunction(name: "_luaswift_array_argmin", callback: acceptingDates(.numbers, argminCallback))
+      engine.registerFunction(name: "_luaswift_array_argmax", callback: acceptingDates(.numbers, argmaxCallback))
       engine.registerFunction(name: "_luaswift_array_prod", callback: prodCallback)
 
       // Register comparison operations
-      engine.registerFunction(name: "_luaswift_array_equal", callback: equalCallback)
-      engine.registerFunction(name: "_luaswift_array_greater", callback: greaterCallback)
-      engine.registerFunction(name: "_luaswift_array_less", callback: lessCallback)
-      engine.registerFunction(name: "_luaswift_array_greater_equal", callback: greaterEqualCallback)
-      engine.registerFunction(name: "_luaswift_array_less_equal", callback: lessEqualCallback)
-      engine.registerFunction(name: "_luaswift_array_not_equal", callback: notEqualCallback)
-      engine.registerFunction(name: "_luaswift_array_isnan", callback: isnanCallback)
-      engine.registerFunction(name: "_luaswift_array_isinf", callback: isinfCallback)
-      engine.registerFunction(name: "_luaswift_array_isfinite", callback: isfiniteCallback)
-      engine.registerFunction(name: "_luaswift_array_where", callback: whereCallback)
+      engine.registerFunction(name: "_luaswift_array_equal", callback: acceptingDates(.numbers, equalCallback))
+      engine.registerFunction(name: "_luaswift_array_greater", callback: acceptingDates(.numbers, greaterCallback))
+      engine.registerFunction(name: "_luaswift_array_less", callback: acceptingDates(.numbers, lessCallback))
+      engine.registerFunction(name: "_luaswift_array_greater_equal", callback: acceptingDates(.numbers, greaterEqualCallback))
+      engine.registerFunction(name: "_luaswift_array_less_equal", callback: acceptingDates(.numbers, lessEqualCallback))
+      engine.registerFunction(name: "_luaswift_array_not_equal", callback: acceptingDates(.numbers, notEqualCallback))
+      engine.registerFunction(name: "_luaswift_array_isnan", callback: acceptingDates(.numbers, isnanCallback))
+      engine.registerFunction(name: "_luaswift_array_isinf", callback: acceptingDates(.numbers, isinfCallback))
+      engine.registerFunction(name: "_luaswift_array_isfinite", callback: acceptingDates(.numbers, isfiniteCallback))
+      engine.registerFunction(name: "_luaswift_array_where", callback: acceptingDates(.dates, mask: 0, whereCallback))
 
       // Register boolean reductions
       engine.registerFunction(name: "_luaswift_array_all", callback: allCallback)
@@ -150,12 +150,12 @@
       engine.registerFunction(name: "_luaswift_array_cumprod", callback: cumprodCallback)
 
       // Register sorting and searching
-      engine.registerFunction(name: "_luaswift_array_sort", callback: sortCallback)
-      engine.registerFunction(name: "_luaswift_array_argsort", callback: argsortCallback)
-      engine.registerFunction(name: "_luaswift_array_searchsorted", callback: searchsortedCallback)
+      engine.registerFunction(name: "_luaswift_array_sort", callback: acceptingDates(.dates, sortCallback))
+      engine.registerFunction(name: "_luaswift_array_argsort", callback: acceptingDates(.numbers, argsortCallback))
+      engine.registerFunction(name: "_luaswift_array_searchsorted", callback: acceptingDates(.numbers, searchsortedCallback))
       engine.registerFunction(name: "_luaswift_array_argwhere", callback: argwhereCallback)
       engine.registerFunction(name: "_luaswift_array_nonzero", callback: nonzeroCallback)
-      engine.registerFunction(name: "_luaswift_array_unique", callback: uniqueCallback)
+      engine.registerFunction(name: "_luaswift_array_unique", callback: acceptingDates(.datesFirst, uniqueCallback))
 
       // Register statistics functions
       engine.registerFunction(name: "_luaswift_array_median", callback: medianCallback)
@@ -163,7 +163,7 @@
       engine.registerFunction(name: "_luaswift_array_quantile", callback: quantileCallback)
       engine.registerFunction(name: "_luaswift_array_histogram", callback: histogramCallback)
       engine.registerFunction(name: "_luaswift_array_bincount", callback: bincountCallback)
-      engine.registerFunction(name: "_luaswift_array_ptp", callback: ptpCallback)
+      engine.registerFunction(name: "_luaswift_array_ptp", callback: acceptingDates(.numbers, ptpCallback))
 
       // Register LinAlg overlap functions
       engine.registerFunction(name: "_luaswift_array_trace", callback: traceCallback)
@@ -180,26 +180,26 @@
       engine.registerFunction(name: "_luaswift_array_full_like", callback: fullLikeCallback)
 
       // Register serialization
-      engine.registerFunction(name: "_luaswift_array_tolist", callback: toListCallback)
-      engine.registerFunction(name: "_luaswift_array_copy", callback: copyCallback)
+      engine.registerFunction(name: "_luaswift_array_tolist", callback: acceptingDates(.numbers, toListCallback))
+      engine.registerFunction(name: "_luaswift_array_copy", callback: acceptingDates(.dates, copyCallback))
 
       // Register dot product
       engine.registerFunction(name: "_luaswift_array_dot", callback: dotCallback)
 
       // Register array manipulation
-      engine.registerFunction(name: "_luaswift_array_concatenate", callback: concatenateCallback)
-      engine.registerFunction(name: "_luaswift_array_stack", callback: stackCallback)
-      engine.registerFunction(name: "_luaswift_array_split", callback: splitCallback)
+      engine.registerFunction(name: "_luaswift_array_concatenate", callback: acceptingDates(.dates, concatenateCallback))
+      engine.registerFunction(name: "_luaswift_array_stack", callback: acceptingDates(.dates, stackCallback))
+      engine.registerFunction(name: "_luaswift_array_split", callback: acceptingDates(.dates, splitCallback))
 
       // Register array manipulation (Phase 3.2)
-      engine.registerFunction(name: "_luaswift_array_tile", callback: tileCallback)
-      engine.registerFunction(name: "_luaswift_array_repeat", callback: repeatCallback)
-      engine.registerFunction(name: "_luaswift_array_flip", callback: flipCallback)
-      engine.registerFunction(name: "_luaswift_array_roll", callback: rollCallback)
+      engine.registerFunction(name: "_luaswift_array_tile", callback: acceptingDates(.dates, tileCallback))
+      engine.registerFunction(name: "_luaswift_array_repeat", callback: acceptingDates(.dates, repeatCallback))
+      engine.registerFunction(name: "_luaswift_array_flip", callback: acceptingDates(.dates, flipCallback))
+      engine.registerFunction(name: "_luaswift_array_roll", callback: acceptingDates(.dates, rollCallback))
       engine.registerFunction(name: "_luaswift_array_pad", callback: padCallback)
-      engine.registerFunction(name: "_luaswift_array_insert", callback: insertCallback)
-      engine.registerFunction(name: "_luaswift_array_delete", callback: deleteCallback)
-      engine.registerFunction(name: "_luaswift_array_diff", callback: diffCallback)
+      engine.registerFunction(name: "_luaswift_array_insert", callback: acceptingDates(.dates, insertCallback))
+      engine.registerFunction(name: "_luaswift_array_delete", callback: acceptingDates(.dates, deleteCallback))
+      engine.registerFunction(name: "_luaswift_array_diff", callback: acceptingDates(.numbers, diffCallback))
 
       // Register signal processing (Phase 3.3)
       engine.registerFunction(name: "_luaswift_array_correlate", callback: correlateCallback)
@@ -1249,6 +1249,7 @@
 
       // Install Phase-2 bindings (dtype, bool ops, FFT, set ops, indexing)
       try installPhase2(in: engine)
+      try installDates(in: engine)
     }
 
     /// Deprecated alias for ``install(in:)`` that swallows setup failures.
@@ -1341,6 +1342,7 @@
       // Check for dtype and imag fields (complex128 support)
       let dtypeString = table["dtype"]?.stringValue
       let dtype = ArrayDType(from: dtypeString)
+      try rejectDates(dtype)
 
       if dtype.isComplex {
         // Extract imaginary part for complex arrays

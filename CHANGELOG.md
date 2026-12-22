@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Thijs Schreijer. It is bundled unmodified, works with every supported Lua
   version and in a sandboxed engine, and is also available as `luaswift.date`. Its
   MIT license, reproduced in `NOTICE`, must accompany applications that ship LuaSwift.
+- **Arrays can hold dates.** `array.array` with `{dtype = "date"}` takes ISO 8601 text,
+  seconds since 1970 or LuaDate objects, and gives LuaDate objects back. Operations
+  that make no sense for dates raise an error.
 
 ### Fixed
+- **`array.array` honours its documented `dtype` option.** It was ignored, so every
+  array was `float64`. An unknown name now raises an error.
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was
   always empty. It now holds the Jacobian at the solution, from the new `jac`
   option or else from finite differences, and `nfev` and `njev` include its

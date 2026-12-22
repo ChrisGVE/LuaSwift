@@ -47,9 +47,9 @@
       engine.registerFunction(name: "_luaswift_array_logical_not", callback: logicalNotCallback)
 
       // Int64 array-returning reductions
-      engine.registerFunction(name: "_luaswift_array_argmax_array", callback: argmaxArrayCallback)
-      engine.registerFunction(name: "_luaswift_array_argmin_array", callback: argminArrayCallback)
-      engine.registerFunction(name: "_luaswift_array_argsort_nd", callback: argsortNDCallback)
+      engine.registerFunction(name: "_luaswift_array_argmax_array", callback: acceptingDates(.numbers, argmaxArrayCallback))
+      engine.registerFunction(name: "_luaswift_array_argmin_array", callback: acceptingDates(.numbers, argminArrayCallback))
+      engine.registerFunction(name: "_luaswift_array_argsort_nd", callback: acceptingDates(.numbers, argsortNDCallback))
 
       // FFT
       engine.registerFunction(name: "_luaswift_array_fft", callback: fftCallback)
@@ -62,17 +62,17 @@
       engine.registerFunction(name: "_luaswift_array_fftfreq", callback: fftfreqCallback)
 
       // Set operations
-      engine.registerFunction(name: "_luaswift_array_intersect1d", callback: intersect1dCallback)
-      engine.registerFunction(name: "_luaswift_array_union1d", callback: union1dCallback)
-      engine.registerFunction(name: "_luaswift_array_setdiff1d", callback: setdiff1dCallback)
-      engine.registerFunction(name: "_luaswift_array_setxor1d", callback: setxor1dCallback)
-      engine.registerFunction(name: "_luaswift_array_in1d", callback: in1dCallback)
+      engine.registerFunction(name: "_luaswift_array_intersect1d", callback: acceptingDates(.dates, intersect1dCallback))
+      engine.registerFunction(name: "_luaswift_array_union1d", callback: acceptingDates(.dates, union1dCallback))
+      engine.registerFunction(name: "_luaswift_array_setdiff1d", callback: acceptingDates(.dates, setdiff1dCallback))
+      engine.registerFunction(name: "_luaswift_array_setxor1d", callback: acceptingDates(.dates, setxor1dCallback))
+      engine.registerFunction(name: "_luaswift_array_in1d", callback: acceptingDates(.numbers, in1dCallback))
 
       // Advanced indexing
-      engine.registerFunction(name: "_luaswift_array_getmask", callback: getmaskCallback)
-      engine.registerFunction(name: "_luaswift_array_gather", callback: gatherCallback)
-      engine.registerFunction(name: "_luaswift_array_get_neg", callback: getNegCallback)
-      engine.registerFunction(name: "_luaswift_array_maskset", callback: masksetCallback)
+      engine.registerFunction(name: "_luaswift_array_getmask", callback: acceptingDates(.dates, mask: 1, getmaskCallback))
+      engine.registerFunction(name: "_luaswift_array_gather", callback: acceptingDates(.dates, gatherCallback))
+      engine.registerFunction(name: "_luaswift_array_get_neg", callback: acceptingDates(.numbers, getNegCallback))
+      engine.registerFunction(name: "_luaswift_array_maskset", callback: acceptingDates(.dates, mask: 1, masksetCallback))
 
       // Lua-side wiring: wire new functions into luaswift.array namespace
       try engine.run(luaPhase2Wrapper)
@@ -109,6 +109,7 @@
 
       let dtypeStr = table["dtype"]?.stringValue
       let dtype = ArrayDType(from: dtypeStr)
+      try rejectDates(dtype)
 
       // Real data
       var realData: [Double] = []

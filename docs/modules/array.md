@@ -94,7 +94,7 @@ Create array from nested tables.
 **Parameters:**
 - `data` - Nested Lua tables representing array data
 - `options` (optional) - Table with creation options:
-  - `dtype` (string): Data type ("float64" or "complex128")
+  - `dtype` (string): Data type: "float64" (default), "int64", "bool", "complex128" or "date" (see [Dates](#dates))
 
 ```lua
 -- 1D array
@@ -345,7 +345,7 @@ print(b:size())  -- 6
 arr:dtype() -> string
 ```
 
-Get data type ("float64" or "complex128").
+Get data type: "float64", "int64", "bool", "complex128" or "date".
 
 ```lua
 local a = array.array({1, 2, 3})
@@ -1246,6 +1246,35 @@ local phase = array.angle(c)     -- phase angle in radians
 local scalar = {re = 2, im = 1}  -- complex scalar
 local result = c + scalar         -- broadcasts scalar to array
 ```
+
+### Dates
+
+An array of dtype `"date"` holds dates. Its elements are [LuaDate](date.md) objects when a script reads them, and plain numbers in storage.
+
+```lua
+local date = require("date")
+
+-- From ISO 8601 text, seconds since 1970 (os.time), or LuaDate objects
+local days = array.array({"2026-12-22", "2026-12-20", os.time()}, {dtype = "date"})
+local same = array.array({date("2026-12-22")})     -- objects need no dtype
+
+print(days:get(1):fmt("%d/%m/%Y"))                 -- 22/12/2026
+
+-- Seven days in a row
+local week = array.array({"2026-12-22"}, {dtype = "date"}) + array.arange(0, 7) * 86400
+
+-- Elapsed time, in seconds
+local elapsed = days - date("2026-12-20")
+
+-- Select by date
+local recent = array.getmask(days, array.greater(days, "2026-12-21"))
+```
+
+- **Text** is a date, optionally followed by a time and an offset: `2026-12-22`, `2026-12-22T17:30`, `2026-12-22T17:30:00.123456+01:00`. Without an offset it counts as UTC. Other text, and a date that does not exist such as `2026-02-30`, raises an error. For other formats, pass a LuaDate object, for example `date("Dec 22 2026")`.
+- **Arithmetic:** a date plus or minus a number of seconds is a date. A date minus a date is a number of seconds, as are the results of `diff` and `ptp`. Everything else, such as adding two dates, raises an error. Put the array on the left of a LuaDate object: `days - date("2026-12-20")`.
+- **Dates and numbers do not mix.** Comparing or joining a date array with a number array raises an error. A single number beside a date array counts as seconds since 1970.
+- **Supported operations:** creation with `array`, `zeros` and `full`; `get`, `set`, `slice`, `tolist`, `copy`; reshaping and transposing; the comparisons, `where`, `getmask`, `gather`, `get_neg` and `maskset`; `sort`, `argsort`, `searchsorted`, `min`, `max`, `argmin`, `argmax` and `unique`; `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert` and `delete`; the set operations. The others, such as `sum` and `mean`, raise an error.
+- **The precision is one microsecond.** Changing an object that you read does not change the array; use `set`.
 
 ### Filtering with Masks
 

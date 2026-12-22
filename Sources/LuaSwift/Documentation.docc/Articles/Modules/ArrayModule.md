@@ -47,9 +47,9 @@ print(np.max(c))        -- 6
 
 ### Array Creation
 
-#### array(data)
+#### array(data, options?)
 
-Creates an array from nested Lua tables.
+Creates an array from nested Lua tables. `options.dtype` sets the element type: `"float64"` (default), `"int64"`, `"bool"`, `"complex128"` or `"date"`.
 
 ```lua
 local a = np.array({1, 2, 3, 4, 5})              -- 1D
@@ -59,7 +59,7 @@ local c = np.array({{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}})  -- 3D
 
 #### zeros(shape, dtype?)
 
-Creates an array filled with zeros. Optional `dtype` string: `"float64"` (default), `"int64"`, `"bool"`, `"complex128"`.
+Creates an array filled with zeros. Optional `dtype` string: `"float64"` (default), `"int64"`, `"bool"`, `"complex128"`, `"date"`.
 
 ```lua
 local a = np.zeros({3})           -- {0, 0, 0}
@@ -224,7 +224,7 @@ print(a:size())     -- 6
 
 #### a:dtype()  /  np.dtype(a)
 
-Returns the dtype string: `"float64"`, `"int64"`, `"bool"`, or `"complex128"`.
+Returns the dtype string: `"float64"`, `"int64"`, `"bool"`, `"complex128"`, or `"date"`.
 
 ```lua
 print(a:dtype())            -- "float64"
@@ -1133,6 +1133,35 @@ local smooth = np.convolve(signal, box, "same")
 -- Compute gradient
 local g = np.gradient(signal)
 ```
+
+### Dates
+
+An array of dtype `"date"` holds dates. Its elements are LuaDate (see <doc:DateModule>) objects when a script reads them, and plain numbers in storage.
+
+```lua
+local date = require("date")
+
+-- From ISO 8601 text, seconds since 1970 (os.time), or LuaDate objects
+local days = np.array({"2026-12-22", "2026-12-20", os.time()}, {dtype = "date"})
+local same = np.array({date("2026-12-22")})     -- objects need no dtype
+
+print(days:get(1):fmt("%d/%m/%Y"))                 -- 22/12/2026
+
+-- Seven days in a row
+local week = np.array({"2026-12-22"}, {dtype = "date"}) + np.arange(0, 7) * 86400
+
+-- Elapsed time, in seconds
+local elapsed = days - date("2026-12-20")
+
+-- Select by date
+local recent = np.getmask(days, np.greater(days, "2026-12-21"))
+```
+
+- **Text** is a date, optionally followed by a time and an offset: `2026-12-22`, `2026-12-22T17:30`, `2026-12-22T17:30:00.123456+01:00`. Without an offset it counts as UTC. Other text, and a date that does not exist such as `2026-02-30`, raises an error. For other formats, pass a LuaDate object, for example `date("Dec 22 2026")`.
+- **Arithmetic:** a date plus or minus a number of seconds is a date. A date minus a date is a number of seconds, as are the results of `diff` and `ptp`. Everything else, such as adding two dates, raises an error. Put the array on the left of a LuaDate object: `days - date("2026-12-20")`.
+- **Dates and numbers do not mix.** Comparing or joining a date array with a number array raises an error. A single number beside a date array counts as seconds since 1970.
+- **Supported operations:** creation with `array`, `zeros` and `full`; `get`, `set`, `slice`, `tolist`, `copy`; reshaping and transposing; the comparisons, `where`, `getmask`, `gather`, `get_neg` and `maskset`; `sort`, `argsort`, `searchsorted`, `min`, `max`, `argmin`, `argmax` and `unique`; `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert` and `delete`; the set operations. The others, such as `sum` and `mean`, raise an error.
+- **The precision is one microsecond.** Changing an object that you read does not change the array; use `set`.
 
 ### Working with Complex Arrays
 

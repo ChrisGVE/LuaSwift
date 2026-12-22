@@ -27,6 +27,10 @@ local seconds = date.diff(now, date.epoch()):spanseconds()
 
 `adddays` and the other `add` and `set` functions change the object itself. Use `d:copy()` first to keep the original.
 
+## Dates in arrays
+
+The array module stores LuaDate objects in arrays of dtype `"date"`, see <doc:ArrayModule>.
+
 ## What to watch for
 
 - **A date object does not know its time zone.** `date()` is the current local time, `date(true)` the current UTC time, and `date(os.time())` is UTC too. An offset in the text is converted to UTC and then forgotten: `date("2026-12-22T17:30:00+01:00")` is 16:30. Text without an offset is taken as it is. `d:tolocal()` converts a UTC date to the time zone of the device. Named zones such as `Europe/Zurich` are not supported.

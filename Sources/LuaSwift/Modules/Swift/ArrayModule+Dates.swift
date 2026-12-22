@@ -184,11 +184,7 @@
       let array = try extractNDArray(args[0])
       switch dtype {
       case .int64:
-        let integers = array.real.compactMap { Int64(exactly: $0.rounded(.towardZero)) }
-        guard integers.count == array.size else {
-          throw LuaError.callbackError("array: a value does not fit into int64")
-        }
-        return ndArrayToLua(NDArray(shape: array.shape, int64Data: integers))
+        return ndArrayToLua(NDArray(shape: array.shape, int64Data: try int64Values(array.real)))
       case .bool:
         return ndArrayToLua(NDArray(shape: array.shape, boolData: array.real.map { $0 != 0 }))
       default:

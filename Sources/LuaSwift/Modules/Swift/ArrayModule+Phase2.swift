@@ -122,7 +122,7 @@
 
       switch dtype {
       case .int64:
-        return NDArray(shape: shape, int64Data: realData.map { Int64($0) })
+        return NDArray(shape: shape, int64Data: try int64Values(realData))
       case .bool:
         return NDArray(shape: shape, boolData: realData.map { $0 != 0 })
       case .complex128:
@@ -141,6 +141,20 @@
         return NDArray(shape: shape, dtype: .complex128, real: realData, imag: imagData)
       default:
         return NDArray(shape: shape, data: realData)
+      }
+    }
+
+    // internal: shared with every file of ArrayModule
+    /// Convert numbers to `Int64`, dropping their fraction.
+    ///
+    /// - Throws: An error for NaN and for numbers out of range, for which `Int64(_:)`
+    ///   would stop the process.
+    internal static func int64Values(_ numbers: [Double]) throws -> [Int64] {
+      try numbers.map { number in
+        guard let integer = Int64(exactly: number.rounded(.towardZero)) else {
+          throw LuaError.callbackError("array: \(number) does not fit into int64")
+        }
+        return integer
       }
     }
 

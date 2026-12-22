@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that make no sense for dates raise an error.
 
 ### Fixed
+- **NaN, infinity or a number out of range in an `int64` array raises an error.** It
+  crashed the host process, which neither `pcall` nor the sandbox can prevent.
 - **`array.array` honours its documented `dtype` option.** It was ignored, so every
   array was `float64`. An unknown name now raises an error.
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was

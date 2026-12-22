@@ -1376,7 +1376,7 @@
       // Preserve int64 and bool dtypes
       switch dtype {
       case .int64:
-        return NDArray(shape: shape, int64Data: data.map { Int64($0) })
+        return NDArray(shape: shape, int64Data: try int64Values(data))
       case .bool:
         return NDArray(shape: shape, boolData: data.map { $0 != 0 })
       default:

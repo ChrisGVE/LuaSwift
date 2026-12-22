@@ -41,6 +41,30 @@
       XCTAssertEqual(result.stringValue, "int64")
     }
 
+    /// `Int64(_:)` stops the process for these values, so they must be caught before it.
+    func testInt64RejectsWhatDoesNotFit() throws {
+      try engine.run("""
+        np = luaswift.array
+        function corrupted(value)
+            local a = np.zeros({2}, "int64")
+            a._data.data[1] = value
+            return a
+        end
+        """)
+      for value in ["0/0", "math.huge", "-math.huge", "1e19"] {
+        for code in [
+          "np.full({2}, \(value), 'int64')",
+          "np.array({\(value)}, {dtype = 'int64'})",
+          "corrupted(\(value)):sum()",
+          "np.logical_not(corrupted(\(value)))",
+        ] {
+          let message = try engine.evaluate(
+            "return tostring(select(2, pcall(function() return \(code) end)))").stringValue
+          XCTAssertTrue(message?.contains("does not fit into int64") == true, code)
+        }
+      }
+    }
+
     func testZerosBoolDtype() throws {
       let result = try engine.evaluate("""
         local a = luaswift.array.zeros({4}, "bool")

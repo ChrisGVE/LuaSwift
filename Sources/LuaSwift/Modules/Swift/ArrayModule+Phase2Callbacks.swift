@@ -80,6 +80,7 @@
       }
       guard !shape.isEmpty else { throw LuaError.callbackError("array.full: invalid shape") }
       let dtype = ArrayDType(from: args.count > 2 ? args[2].stringValue : nil)
+      if dtype == .int64 { _ = try int64Values([value]) }
       return ndArrayToLua(NDArray.full(shape, value: value, dtype: dtype))
     }
 

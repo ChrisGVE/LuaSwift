@@ -1411,9 +1411,15 @@
     {
       var data: [Double] = []
       var shape: [Int] = []
+      var numberDepth: Int?
 
       func flatten(_ val: LuaValue, depth: Int) throws {
         if let num = val.numberValue {
+          // Numbers at different depths would give a shape that does not fit the data
+          guard depth == numberDepth ?? depth else {
+            throw LuaError.callbackError("array: inconsistent dimensions at depth \(depth)")
+          }
+          numberDepth = depth
           data.append(num)
           return
         }
@@ -1460,6 +1466,7 @@
       }
 
       try flatten(value, depth: 0)
+      try elementCount(shape, "array.array")
       return (data, shape)
     }
 
@@ -3654,11 +3661,11 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = args.count > 1 ? args[1].intValue : nil
+      let axis = try optionalInteger(args, at: 1, "array.all: axis")
 
       if let axis = axis {
         // Reduce along axis
-        return try reduceAlongAxis(arrayData, axis: axis) { slice in
+        return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
           for val in slice {
             if val == 0 { return 0.0 }
           }
@@ -3679,11 +3686,11 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = args.count > 1 ? args[1].intValue : nil
+      let axis = try optionalInteger(args, at: 1, "array.any: axis")
 
       if let axis = axis {
         // Reduce along axis
-        return try reduceAlongAxis(arrayData, axis: axis) { slice in
+        return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
           for val in slice {
             if val != 0 { return 1.0 }
           }
@@ -4258,7 +4265,7 @@
       }
 
       // The largest value determines the output size
-      let outputSize = max((bins.max() ?? 0) + 1, minlength)
+      let outputSize = max(bins.max().map { $0 + 1 } ?? 0, minlength)
       try elementCount([outputSize], "array.bincount")
       var counts = [Double](repeating: 0, count: outputSize)
 
@@ -5480,10 +5487,6 @@
         }
         var resultShape = arrayData.shape
         resultShape[axis0] -= deleteSet.count
-
-        guard resultShape[axis0] > 0 else {
-          throw LuaError.callbackError("array.delete: cannot delete all elements along axis")
-        }
 
         let resultSize = resultShape.reduce(1, *)
         var resultData = [Double](repeating: 0, count: resultSize)

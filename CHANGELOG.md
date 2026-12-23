@@ -45,7 +45,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prevent. Where NumPy returns an empty array or NaN, the module now does too. An
   array that cannot fit into the memory of the machine is refused before it is
   allocated. An argument that must be an integer is no longer ignored if it is not one.
-  `unique` counts all NaN as one value and puts it last.
+  `unique` counts all NaN as one value and puts it last. `array.array` refuses tables of
+  different depth, such as `{1, {2, 3}}`.
+- **`array.any` and `array.all` count the axis from 1, as `sum` and the other reductions
+  do (#40).** They counted it from 0, so `any(m, 1)` reduced the second axis and
+  `any(m, 2)` of a matrix raised an error. A script that passes an axis to them must
+  add 1 to it, or it now reduces another axis or raises an error.
+- **`logical_and`, `logical_or` and `logical_xor` broadcast as NumPy does (#40).** They
+  combined two arrays of the same size element by element, whatever their shapes, so
+  shapes that do not fit now raise an error.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**
   `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,
   `pad`, `where`, `diagonal`, `diag`, `reshape`, `flatten`, `squeeze`, `expand_dims`,

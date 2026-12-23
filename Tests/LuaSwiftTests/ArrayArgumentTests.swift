@@ -126,6 +126,17 @@
       try checkError("np.linspace(0, 1, 2.5)", "must be an integer")
     }
 
+    func testTablesOfDifferentDepthRaiseAnError() throws {
+      for table in ["{1, {2, 3}}", "{{1, 2}, 3}", "{{1}, {{2}}}", "{{1, 2}, {3}}"] {
+        try checkError("np.array(\(table))", "inconsistent dimensions")
+        try checkError("np.array(\(table), 'int64')", "inconsistent dimensions")
+      }
+      try checkError(
+        "np.array({'2026-12-22', {'2026-12-23', '2026-12-24'}}, 'date')", "inconsistent dimensions")
+      try checkError("np.array({1, {}})", "empty or non-array table")
+      check("np.array({{{1, 2}}, {{3, 4}}})", "2x1x2: 1 2 3 4")
+    }
+
     func testArraysOfAScriptWithAWrongShapeRaiseAnError() throws {
       for shape in ["{-2, -2}", "{1e10, 1e10}", "{3}"] {
         let array = "np._wrap({shape = \(shape), data = {1, 2, 3, 4}, dtype = 'float64'})"
@@ -191,6 +202,29 @@
       check("np.stack({a, a}, 2):shape()", "4; 2")
     }
 
+    /// `any` and `all` counted the axis from 0, and ignored one that is not an integer.
+    func testAnyAndAllCountTheAxisFromOne() throws {
+      try engine.run("flags = np.array({{0, 1, 0}, {0, 1, 1}})")
+      check("np.any(flags, 1)", "3: 0 1 1")
+      check("np.any(flags, 2)", "2: 1 1")
+      check("np.all(flags, 1)", "3: 0 1 0")
+      check("np.all(flags, 2)", "2: 0 0")
+      for function in ["any", "all"] {
+        for axis in ["0", "3", "-2^63"] {
+          try checkError("np.\(function)(flags, \(axis))", "axis out of bounds")
+        }
+        try checkError("np.\(function)(flags, 1.5)", "must be an integer")
+        try checkError("np.\(function)(flags, 'x')", "must be an integer")
+      }
+    }
+
+    func testDeletingEverythingGivesAnEmptyArray() {
+      check("np.delete(np.array({1, 2, 3}), {1, 2, 3}, 1)", "0: ")
+      check("np.delete(m, {1, 2}, 1)", "0x2: ")
+      check("np.delete(m, {1, 2}, 2)", "2x0: ")
+      check("np.delete(c, {1, 2, 3, 4}, 1)", "0:  | ")
+    }
+
     func testDiagonalsOutsideOfTheMatrixAreEmpty() {
       for offset in ["9", "-9", "2", "-2", "2^62", "-2^63"] {
         check("np.diagonal(m, \(offset))", "0: ")
@@ -245,6 +279,11 @@
       }
       check("np.dot(np.zeros({2, 0}), np.zeros({0, 2}))", "2x2: 0 0 0 0")
       check("np.dot(np.zeros({2, 0}), none)", "2: 0 0")
+    }
+
+    func testBincountOfAnEmptyArray() {
+      check("np.bincount(none)", "0: ")
+      check("np.bincount(none, nil, 3)", "3: 0 0 0")
     }
 
     func testUniqueCountsAllNaNAsOneValue() {

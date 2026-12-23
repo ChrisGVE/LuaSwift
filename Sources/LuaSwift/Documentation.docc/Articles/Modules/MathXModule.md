@@ -141,12 +141,16 @@ mathx.exp(0)   -- 1
 mathx.exp(1)   -- 2.718281828459 (e)
 ```
 
-#### log(x)
-Natural logarithm with complex dispatch. `log(z) = ln|z| + i·arg(z)`
+#### log(x, base?)
+Logarithm with complex dispatch, natural unless a base is given. `log(z) = ln|z| + i·arg(z)` and `log(z, base) = log(z) / log(base)`.
+
+For real arguments the results are those of Lua's own `math.log`, in every Lua version (Lua 5.1 ignores the base in `math.log`). The base may be complex; the result is then complex.
 
 ```lua
 mathx.log(1)   -- 0
 mathx.log(math.exp(1))  -- 1
+mathx.log(8, 2)         -- 3
+mathx.log(1000, 10)     -- 3
 ```
 
 #### sqrt(x)

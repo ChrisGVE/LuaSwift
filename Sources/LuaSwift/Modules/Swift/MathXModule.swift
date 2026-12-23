@@ -1204,15 +1204,54 @@ public struct MathXModule: LuaSwiftModule {
             complexFn: { a, b in let ea = Darwin.exp(a); return (ea * Darwin.cos(b), ea * Darwin.sin(b)) })
     }
 
-    /// log with complex dispatch.  log(z) = ln|z| + i·arg(z)
+    /// log with complex dispatch and an optional base.
+    ///
+    /// log(z) = ln|z| + i·arg(z), and log(z, base) = log(z) / log(base). For real
+    /// arguments this is Lua's own `math.log`: exact for the bases 2 and 10, NaN
+    /// where there is no real answer. A complex argument or base gives a complex result.
     private static func logCallback(_ args: [LuaValue]) throws -> LuaValue {
-        try complexDispatch(args, name: "log",
-            realFn: Darwin.log,
-            complexFn: { a, b in
-                let r = Darwin.sqrt(a * a + b * b)
-                guard r > 0 else { return (-.infinity, 0) }
-                return (Darwin.log(r), Darwin.atan2(b, a))
-            })
+        guard args.count > 1, args[1] != .nil else {
+            return try complexDispatch(args, name: "log", realFn: Darwin.log, complexFn: complexLog)
+        }
+        let base = args[1]
+        if let b = base.numberValue {
+            return try complexDispatch(args, name: "log",
+                realFn: { x in
+                    if b == 2 { return Darwin.log2(x) }
+                    if b == 10 { return Darwin.log10(x) }
+                    return Darwin.log(x) / Darwin.log(b)
+                },
+                complexFn: { re, im in divideByLog(ofBase: (b, 0), complexLog(re, im)) })
+        }
+        guard let complexBase = base.complexValue ?? ComplexHelper.toComplex(base) else {
+            throw LuaError.callbackError("log requires a number or complex as base")
+        }
+        // A complex base makes the result complex for a real first argument too.
+        let z = args[0].numberValue.map { LuaValue.complex(re: $0, im: 0) } ?? args[0]
+        return try complexDispatch([z], name: "log", realFn: Darwin.log,
+            complexFn: { re, im in divideByLog(ofBase: complexBase, complexLog(re, im)) })
+    }
+
+    /// Principal logarithm of a complex number; the real part is -infinity for zero.
+    private static func complexLog(_ re: Double, _ im: Double) -> (Double, Double) {
+        let r = Darwin.sqrt(re * re + im * im)
+        guard r > 0 else { return (-.infinity, 0) }
+        return (Darwin.log(r), Darwin.atan2(im, re))
+    }
+
+    /// Divide a complex logarithm by the logarithm of `base`.
+    ///
+    /// A real, non-negative base has a real logarithm, which divides each part. This
+    /// also covers the base 1, whose logarithm is zero: the result is then infinite
+    /// or NaN, as for real numbers.
+    private static func divideByLog(
+        ofBase base: (re: Double, im: Double), _ value: (Double, Double)
+    ) -> (Double, Double) {
+        let divisor = complexLog(base.re, base.im)
+        guard divisor.1 != 0,
+              let quotient = ComplexHelper.divide(value.0, value.1, divisor.0, divisor.1)
+        else { return (value.0 / divisor.0, value.1 / divisor.0) }
+        return quotient
     }
 
     /// sqrt with complex dispatch.  sqrt(z) = sqrt(r)·e^(i·θ/2)

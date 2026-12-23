@@ -145,6 +145,50 @@ final class MathXModuleTests: XCTestCase {
         XCTAssertEqual(im, Double.pi / log(2.0), accuracy: 1e-10)
     }
 
+    func testLogWithBase() throws {
+        // Exact, as in Lua's own math.log, for the bases 2 and 10.
+        XCTAssertEqual(try engine.evaluate("return mathx.log(8, 2)").numberValue, 3.0)
+        XCTAssertEqual(try engine.evaluate("return mathx.log(1000, 10)").numberValue, 3.0)
+        XCTAssertEqual(try engine.evaluate("return mathx.log(81, 3)").numberValue, log(81.0) / log(3.0))
+        XCTAssertEqual(try engine.evaluate("return mathx.log(8, 0.5)").numberValue!, -3.0, accuracy: 1e-12)
+    }
+
+    func testLogWithNilBaseIsNatural() throws {
+        XCTAssertEqual(try engine.evaluate("return mathx.log(8, nil)").numberValue, log(8.0))
+        XCTAssertEqual(try engine.evaluate("return mathx.log(8)").numberValue, log(8.0))
+    }
+
+    func testLogWithBaseEdgeValues() throws {
+        XCTAssertEqual(try engine.evaluate("return mathx.log(0, 2)").numberValue, -.infinity)
+        XCTAssertEqual(try engine.evaluate("return mathx.log(8, 1)").numberValue, .infinity)
+        XCTAssertTrue(try engine.evaluate("return mathx.log(-8, 2)").numberValue!.isNaN)
+        XCTAssertTrue(try engine.evaluate("return mathx.log(8, -2)").numberValue!.isNaN)
+    }
+
+    func testLogRejectsInvalidBase() throws {
+        XCTAssertThrowsError(try engine.evaluate("return mathx.log(8, {})"))
+        XCTAssertThrowsError(try engine.evaluate("return mathx.log(8, true)"))
+    }
+
+    func testLogOfComplexTableWithBase() throws {
+        // log_b(z) = (ln|z| + i*arg(z)) / ln(b)
+        try assertComplex("mathx.log({re = 0, im = 8}, 2)", re: 3, im: (Double.pi / 2) / log(2.0))
+        // A base of -1 has the logarithm i*pi, so log_-1(-1) = 1.
+        try assertComplex("mathx.log({re = -1, im = 0}, -1)", re: 1, im: 0)
+        // log_i(-1) = (i*pi) / (i*pi/2) = 2
+        try assertComplex("mathx.log({re = -1, im = 0}, {re = 0, im = 1})", re: 2, im: 0)
+        // A complex base gives a complex result for a real number too.
+        try assertComplex("mathx.log(1, {re = 0, im = 1})", re: 0, im: 0)
+    }
+
+    private func assertComplex(
+        _ expression: String, re: Double, im: Double, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let table = try engine.evaluate("return " + expression).tableValue
+        XCTAssertEqual(table?["re"]?.numberValue ?? .nan, re, accuracy: 1e-12, file: file, line: line)
+        XCTAssertEqual(table?["im"]?.numberValue ?? .nan, im, accuracy: 1e-12, file: file, line: line)
+    }
+
     // MARK: - Statistics Functions
 
     func testSum() throws {

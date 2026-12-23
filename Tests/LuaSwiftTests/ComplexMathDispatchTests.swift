@@ -222,6 +222,21 @@
       XCTAssertEqual(t["im"]?.numberValue ?? 999, 0.0, accuracy: 1e-10)
     }
 
+    func testMathXLogComplexWithBase() throws {
+      // log_2(8i) = 3 + i*(pi/2)/ln(2), and log_i(-1) = 2
+      let result = try engine.evaluate("""
+        local c = luaswift.complex
+        local r = luaswift.mathx.log(c.new(0, 8), 2)
+        local s = luaswift.mathx.log(c.new(-1, 0), c.new(0, 1))
+        return {re = r.re, im = r.im, base_re = s.re, base_im = s.im}
+      """)
+      guard let t = result.tableValue else { XCTFail("Expected table"); return }
+      XCTAssertEqual(t["re"]?.numberValue ?? .nan, 3.0, accuracy: 1e-12)
+      XCTAssertEqual(t["im"]?.numberValue ?? .nan, (Double.pi / 2) / log(2.0), accuracy: 1e-12)
+      XCTAssertEqual(t["base_re"]?.numberValue ?? .nan, 2.0, accuracy: 1e-12)
+      XCTAssertEqual(t["base_im"]?.numberValue ?? .nan, 0.0, accuracy: 1e-12)
+    }
+
     func testMathXSqrtComplexDispatch() throws {
       // sqrt(-1 + 0i) = 0 + 1i
       let result = try engine.evaluate("""

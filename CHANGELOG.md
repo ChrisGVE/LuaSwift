@@ -39,6 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NaN, infinity or a very large number where a module expects an integer no longer
   crashes the host process (#40).** `LuaValue.intValue` trapped for them. It now
   returns nil, as it does for numbers with a fraction.
+- **Unusual arguments of the array module raise an error (#40).** Negative or huge sizes,
+  axes, offsets and indices out of range, NaN, empty arrays, and masks or shapes that
+  do not fit crashed the host process, which neither `pcall` nor the sandbox can
+  prevent. Where NumPy returns an empty array or NaN, the module now does too. An
+  array that cannot fit into the memory of the machine is refused before it is
+  allocated. An argument that must be an integer is no longer ignored if it is not one.
+- **Array functions that move elements keep the imaginary part of complex arrays (#40).**
+  `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,
+  `pad`, `where`, `diagonal`, `diag`, `reshape`, `flatten`, `squeeze`, `expand_dims`,
+  `transpose` and `copy` returned only the real part. `copy` also keeps the dtype.
+- **`hstack`, `vstack` and `hsplit` accept 1-D arrays as documented (#40).** `hstack` and
+  `hsplit` raised an error, and `vstack` joined them end to end instead of making rows.
+- **`array.arange` no longer adds up rounding errors.** `arange(0, 1, 0.1)` gave eleven
+  values, and a step too small for the start value never ended.
 - **`math.eval.solve_equation` solves equations that divide by the unknown**, such as
   `1/x = 2`. It took them for linear and raised an error.
 - **`array.array` honours its documented `dtype` option.** It was ignored, so every

@@ -120,6 +120,13 @@
         while let v = tbl[String(i)]?.numberValue { realData.append(v); i += 1 }
       }
 
+      // NDArray would stop the process for a size that does not match
+      let expectedSize = try elementCount(shape, "array")
+      guard realData.count == expectedSize else {
+        throw LuaError.callbackError(
+          "array: data size \(realData.count) doesn't match shape \(shape)")
+      }
+
       switch dtype {
       case .int64:
         return NDArray(shape: shape, int64Data: try int64Values(realData))

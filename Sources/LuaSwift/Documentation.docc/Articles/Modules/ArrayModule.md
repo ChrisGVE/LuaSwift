@@ -633,7 +633,7 @@ print(np.quantile(a, 0.75))
 
 #### np.histogram(a, bins?, range?)
 
-Returns two arrays: `counts`, `edges`.
+Returns two arrays: `counts`, `edges`. Without a `range` the data must not contain NaN.
 
 ```lua
 local data = np.random.randn({1000})
@@ -829,7 +829,7 @@ local d = np.concatenate({a, b}, 2)   -- shape {2, 4}
 
 #### np.vstack(arrays)
 
-Stacks arrays vertically (along axis 1). Equivalent to `np.concatenate(arrays, 1)`.
+Stacks arrays vertically (along axis 1). Equivalent to `np.concatenate(arrays, 1)`, except that a 1-D array counts as one row.
 
 ```lua
 local c = np.vstack({a, b})   -- shape {4, 2}
@@ -837,7 +837,7 @@ local c = np.vstack({a, b})   -- shape {4, 2}
 
 #### np.hstack(arrays)
 
-Stacks arrays horizontally (along axis 2). Equivalent to `np.concatenate(arrays, 2)`.
+Stacks arrays horizontally (along axis 2). Equivalent to `np.concatenate(arrays, 2)`. 1-D arrays are joined end to end.
 
 ```lua
 local c = np.hstack({a, b})   -- shape {2, 4}
@@ -859,8 +859,11 @@ Splits an array into sub-arrays. Returns a Lua table of arrays.
 
 ```lua
 local a = np.array({1, 2, 3, 4, 5, 6})
-local parts = np.split(a, 3)   -- three arrays of 2 elements
+local parts = np.split(a, 3)        -- three arrays of 2 elements
+local pieces = np.split(a, {1, 4})  -- {1}, {2, 3, 4}, {5, 6}
 ```
+
+A number is a count of equal sections. A table holds the number of elements before each cut; a negative one counts from the end.
 
 #### np.vsplit(a, indices_or_sections)
 
@@ -868,7 +871,7 @@ Splits along axis 1.
 
 #### np.hsplit(a, indices_or_sections)
 
-Splits along axis 2.
+Splits along axis 2, or a 1-D array along its only axis.
 
 #### np.tile(a, reps)
 
@@ -910,7 +913,7 @@ print(np.roll(a, 2):tolist())   -- {4, 5, 1, 2, 3}
 
 #### np.pad(a, pad_width, mode?, constant_value?)
 
-Pads an array. `pad_width` is a Lua table of `{before, after}` pairs per dimension.
+Pads an array. `pad_width` is a Lua table of `{before, after}` pairs per dimension. One pair or one number applies to all dimensions. `mode` is `"constant"` (default), `"edge"`, `"wrap"` or `"reflect"`.
 
 ```lua
 local a = np.array({1, 2, 3})

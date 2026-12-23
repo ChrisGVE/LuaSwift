@@ -67,11 +67,11 @@
       engine.registerFunction(name: "_luaswift_array_set", callback: acceptingDates(.dates, setCallback))
 
       // Register reshaping operations
-      engine.registerFunction(name: "_luaswift_array_reshape", callback: acceptingDates(.dates, reshapeCallback))
-      engine.registerFunction(name: "_luaswift_array_flatten", callback: acceptingDates(.dates, flattenCallback))
-      engine.registerFunction(name: "_luaswift_array_squeeze", callback: acceptingDates(.dates, squeezeCallback))
-      engine.registerFunction(name: "_luaswift_array_expand_dims", callback: acceptingDates(.dates, expandDimsCallback))
-      engine.registerFunction(name: "_luaswift_array_transpose", callback: acceptingDates(.dates, transposeCallback))
+      engine.registerFunction(name: "_luaswift_array_reshape", callback: acceptingDates(.dates, movingElements(reshapeCallback)))
+      engine.registerFunction(name: "_luaswift_array_flatten", callback: acceptingDates(.dates, movingElements(flattenCallback)))
+      engine.registerFunction(name: "_luaswift_array_squeeze", callback: acceptingDates(.dates, movingElements(squeezeCallback)))
+      engine.registerFunction(name: "_luaswift_array_expand_dims", callback: acceptingDates(.dates, movingElements(expandDimsCallback)))
+      engine.registerFunction(name: "_luaswift_array_transpose", callback: acceptingDates(.dates, movingElements(transposeCallback)))
 
       // Register arithmetic operations
       engine.registerFunction(name: "_luaswift_array_add", callback: addingDates(addCallback))
@@ -141,7 +141,7 @@
       engine.registerFunction(name: "_luaswift_array_isnan", callback: acceptingDates(.numbers, isnanCallback))
       engine.registerFunction(name: "_luaswift_array_isinf", callback: acceptingDates(.numbers, isinfCallback))
       engine.registerFunction(name: "_luaswift_array_isfinite", callback: acceptingDates(.numbers, isfiniteCallback))
-      engine.registerFunction(name: "_luaswift_array_where", callback: acceptingDates(.dates, mask: 0, whereCallback))
+      engine.registerFunction(name: "_luaswift_array_where", callback: acceptingDates(.dates, mask: 0, movingElements(values: [1, 2], mask: 0, whereCallback)))
 
       // Register boolean reductions
       engine.registerFunction(name: "_luaswift_array_all", callback: allCallback)
@@ -167,8 +167,8 @@
 
       // Register LinAlg overlap functions
       engine.registerFunction(name: "_luaswift_array_trace", callback: traceCallback)
-      engine.registerFunction(name: "_luaswift_array_diagonal", callback: diagonalCallback)
-      engine.registerFunction(name: "_luaswift_array_diag", callback: diagCallback)
+      engine.registerFunction(name: "_luaswift_array_diagonal", callback: movingElements(diagonalCallback))
+      engine.registerFunction(name: "_luaswift_array_diag", callback: movingElements(diagCallback))
       engine.registerFunction(name: "_luaswift_array_outer", callback: outerCallback)
 
       // Register creation functions (Phase 3.1)
@@ -187,18 +187,18 @@
       engine.registerFunction(name: "_luaswift_array_dot", callback: dotCallback)
 
       // Register array manipulation
-      engine.registerFunction(name: "_luaswift_array_concatenate", callback: acceptingDates(.dates, concatenateCallback))
-      engine.registerFunction(name: "_luaswift_array_stack", callback: acceptingDates(.dates, stackCallback))
-      engine.registerFunction(name: "_luaswift_array_split", callback: acceptingDates(.dates, splitCallback))
+      engine.registerFunction(name: "_luaswift_array_concatenate", callback: acceptingDates(.dates, movingElements(concatenateCallback)))
+      engine.registerFunction(name: "_luaswift_array_stack", callback: acceptingDates(.dates, movingElements(stackCallback)))
+      engine.registerFunction(name: "_luaswift_array_split", callback: acceptingDates(.dates, movingElements(splitCallback)))
 
       // Register array manipulation (Phase 3.2)
-      engine.registerFunction(name: "_luaswift_array_tile", callback: acceptingDates(.dates, tileCallback))
-      engine.registerFunction(name: "_luaswift_array_repeat", callback: acceptingDates(.dates, repeatCallback))
-      engine.registerFunction(name: "_luaswift_array_flip", callback: acceptingDates(.dates, flipCallback))
-      engine.registerFunction(name: "_luaswift_array_roll", callback: acceptingDates(.dates, rollCallback))
-      engine.registerFunction(name: "_luaswift_array_pad", callback: padCallback)
-      engine.registerFunction(name: "_luaswift_array_insert", callback: acceptingDates(.dates, insertCallback))
-      engine.registerFunction(name: "_luaswift_array_delete", callback: acceptingDates(.dates, deleteCallback))
+      engine.registerFunction(name: "_luaswift_array_tile", callback: acceptingDates(.dates, movingElements(tileCallback)))
+      engine.registerFunction(name: "_luaswift_array_repeat", callback: acceptingDates(.dates, movingElements(repeatCallback)))
+      engine.registerFunction(name: "_luaswift_array_flip", callback: acceptingDates(.dates, movingElements(flipCallback)))
+      engine.registerFunction(name: "_luaswift_array_roll", callback: acceptingDates(.dates, movingElements(rollCallback)))
+      engine.registerFunction(name: "_luaswift_array_pad", callback: movingElements(values: [3], padCallback))
+      engine.registerFunction(name: "_luaswift_array_insert", callback: acceptingDates(.dates, movingElements(values: [2], insertCallback)))
+      engine.registerFunction(name: "_luaswift_array_delete", callback: acceptingDates(.dates, movingElements(deleteCallback)))
       engine.registerFunction(name: "_luaswift_array_diff", callback: acceptingDates(.numbers, diffCallback))
 
       // Register signal processing (Phase 3.3)
@@ -1041,18 +1041,21 @@
             vstack = function(arrays)
                 local arr_data = {}
                 for i, a in ipairs(arrays) do
-                    arr_data[i] = type(a) == "table" and a._data or a
+                    local data = type(a) == "table" and a._data or a
+                    -- A 1-D array is one row
+                    if #_shape(data) == 1 then data = _expand_dims(data, 0) end
+                    arr_data[i] = data
                 end
                 return luaswift.array._wrap(_concatenate(arr_data, 1))
             end,
             hstack = function(arrays)
                 local arr_data = {}
                 for i, a in ipairs(arrays) do
-                    -- For 1D arrays, concatenate along axis 1 (the only axis)
-                    local data = type(a) == "table" and a._data or a
-                    arr_data[i] = data
+                    arr_data[i] = type(a) == "table" and a._data or a
                 end
-                return luaswift.array._wrap(_concatenate(arr_data, 2))
+                -- 1-D arrays have no columns: join them along their only axis
+                local axis = arr_data[1] and #_shape(arr_data[1]) == 1 and 1 or 2
+                return luaswift.array._wrap(_concatenate(arr_data, axis))
             end,
             split = function(a, indices_or_sections, axis)
                 local data = type(a) == "table" and a._data or a
@@ -1074,7 +1077,9 @@
             end,
             hsplit = function(a, indices_or_sections)
                 local data = type(a) == "table" and a._data or a
-                local results = _split(data, indices_or_sections, 2)
+                -- A 1-D array has no columns: split it along its only axis
+                local axis = #_shape(data) == 1 and 1 or 2
+                local results = _split(data, indices_or_sections, axis)
                 local wrapped = {}
                 for i, r in ipairs(results) do
                     wrapped[i] = luaswift.array._wrap(r)
@@ -1333,7 +1338,7 @@
         throw LuaError.callbackError("array: shape must be non-empty")
       }
 
-      let expectedSize = shape.reduce(1, *)
+      let expectedSize = try elementCount(shape, "array")
       guard data.count == expectedSize else {
         throw LuaError.callbackError(
           "array: data size \(data.count) doesn't match shape \(shape) (expected \(expectedSize))")
@@ -1458,8 +1463,9 @@
       return (data, shape)
     }
 
+    // internal: shared with ArrayModule+Phase2Callbacks
     /// Broadcast two shapes and return the result shape
-    private static func broadcastShapes(_ shape1: [Int], _ shape2: [Int]) throws -> [Int] {
+    static func broadcastShapes(_ shape1: [Int], _ shape2: [Int]) throws -> [Int] {
       let maxDim = max(shape1.count, shape2.count)
       var result = [Int](repeating: 1, count: maxDim)
 
@@ -1481,11 +1487,13 @@
         }
       }
 
+      try elementCount(result, "array")
       return result
     }
 
+    // internal: shared with ArrayModule+Phase2Callbacks
     /// Broadcast an array to a new shape
-    private static func broadcastTo(_ arrayData: ArrayData, shape: [Int]) -> ArrayData {
+    static func broadcastTo(_ arrayData: ArrayData, shape: [Int]) -> ArrayData {
       let newSize = shape.reduce(1, *)
       var newData = [Double](repeating: 0, count: newSize)
 
@@ -1533,22 +1541,7 @@
         throw LuaError.callbackError("array.zeros: missing shape argument")
       }
 
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          shape.append(dim)
-          i += 1
-        }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-
-      guard !shape.isEmpty else {
-        throw LuaError.callbackError("array.zeros: invalid shape")
-      }
+      let shape = try shape(from: arg, "array.zeros")
 
       // Check for optional dtype parameter (second argument)
       let dtype = ArrayDType(from: args.count > 1 ? args[1].stringValue : nil)
@@ -1563,22 +1556,7 @@
         throw LuaError.callbackError("array.ones: missing shape argument")
       }
 
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          shape.append(dim)
-          i += 1
-        }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-
-      guard !shape.isEmpty else {
-        throw LuaError.callbackError("array.ones: invalid shape")
-      }
+      let shape = try shape(from: arg, "array.ones")
 
       // Check for optional dtype parameter (second argument)
       let dtype = ArrayDType(from: args.count > 1 ? args[1].stringValue : nil)
@@ -1593,22 +1571,7 @@
         throw LuaError.callbackError("array.full: missing shape or value argument")
       }
 
-      var shape: [Int] = []
-      if let arr = args[0].arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = args[0].tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          shape.append(dim)
-          i += 1
-        }
-      } else if let n = args[0].intValue {
-        shape = [n]
-      }
-
-      guard !shape.isEmpty else {
-        throw LuaError.callbackError("array.full: invalid shape")
-      }
+      let shape = try shape(from: args[0], "array.full")
 
       guard let value = args[1].numberValue else {
         throw LuaError.callbackError("array.full: value must be a number")
@@ -1757,25 +1720,18 @@
         throw LuaError.callbackError("array.arange: step cannot be zero")
       }
 
-      // Estimate size for memory tracking
-      let estimatedSize = max(0, Int(ceil(abs(stop - start) / abs(step))))
-      try trackArrayAllocation(count: estimatedSize)
-
-      var data: [Double] = []
-      data.reserveCapacity(estimatedSize)
-      if step > 0 {
-        var val = start
-        while val < stop {
-          data.append(val)
-          val += step
-        }
-      } else {
-        var val = start
-        while val > stop {
-          data.append(val)
-          val += step
-        }
+      let length = (stop - start) / step
+      guard length.isFinite else {
+        throw LuaError.callbackError("array.arange: start, stop and step must be finite numbers")
       }
+      guard let count = Int(exactly: max(0, length.rounded(.up))) else {
+        throw LuaError.callbackError("array.arange: too many values")
+      }
+      try elementCount([count], "array.arange")
+      try trackArrayAllocation(count: count)
+
+      // Adding up the steps would also add up their rounding errors
+      let data = (0..<count).map { start + Double($0) * step }
 
       return createArrayTable(ArrayData(shape: [data.count], data: data))
     }
@@ -1788,12 +1744,13 @@
         throw LuaError.callbackError("array.linspace: requires start and stop")
       }
 
-      let num = args.count >= 3 ? (args[2].intValue ?? 50) : 50
+      let num = try optionalInteger(args, at: 2, "array.linspace: num") ?? 50
 
       guard num >= 2 else {
         throw LuaError.callbackError("array.linspace: num must be >= 2")
       }
 
+      try elementCount([num], "array.linspace")
       try trackArrayAllocation(count: num)
       var data = [Double](repeating: 0, count: num)
       let step = (stop - start) / Double(num - 1)
@@ -1809,22 +1766,7 @@
         throw LuaError.callbackError("array.random.rand: missing shape argument")
       }
 
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          shape.append(dim)
-          i += 1
-        }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-
-      guard !shape.isEmpty else {
-        throw LuaError.callbackError("array.random.rand: invalid shape")
-      }
+      let shape = try shape(from: arg, "array.random.rand")
 
       let size = shape.reduce(1, *)
       try trackArrayAllocation(count: size)
@@ -1841,22 +1783,7 @@
         throw LuaError.callbackError("array.random.randn: missing shape argument")
       }
 
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          shape.append(dim)
-          i += 1
-        }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-
-      guard !shape.isEmpty else {
-        throw LuaError.callbackError("array.random.randn: invalid shape")
-      }
+      let shape = try shape(from: arg, "array.random.randn")
 
       let size = shape.reduce(1, *)
       try trackArrayAllocation(count: size)
@@ -1924,7 +1851,7 @@
         guard let idx = args[i].intValue else {
           throw LuaError.callbackError("array.get: indices must be integers")
         }
-        indices.append(idx - 1)  // Convert to 0-based
+        indices.append(zeroBased(idx))
       }
 
       guard indices.count == arrayData.ndim else {
@@ -1961,7 +1888,7 @@
         guard let idx = args[i].intValue else {
           throw LuaError.callbackError("array.set: indices must be integers")
         }
-        indices.append(idx - 1)  // Convert to 0-based
+        indices.append(zeroBased(idx))
       }
 
       guard indices.count == arrayData.ndim else {
@@ -1991,21 +1918,7 @@
 
       let arrayData = try extractArrayData(args[0])
 
-      var newShape: [Int] = []
-      if let arr = args[1].arrayValue {
-        newShape = arr.compactMap { $0.intValue }
-      } else if let tbl = args[1].tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          newShape.append(dim)
-          i += 1
-        }
-      }
-
-      guard !newShape.isEmpty else {
-        throw LuaError.callbackError("array.reshape: invalid shape")
-      }
-
+      let newShape = try shape(from: args[1], "array.reshape")
       let newSize = newShape.reduce(1, *)
       guard newSize == arrayData.size else {
         throw LuaError.callbackError(
@@ -2070,22 +1983,12 @@
       var axes: [Int] = Array((0..<arrayData.ndim).reversed())
 
       // Optional custom axes
-      if args.count >= 2 {
-        if let axesArr = args[1].arrayValue {
-          axes = axesArr.compactMap { $0.intValue }
-          axes = axes.map { $0 - 1 }  // Convert to 0-based
-        } else if let axesTbl = args[1].tableValue {
-          var i = 1
-          axes = []
-          while let ax = axesTbl[String(i)]?.intValue {
-            axes.append(ax - 1)  // Convert to 0-based
-            i += 1
-          }
-        }
+      if args.count >= 2, args[1] != .nil {
+        axes = try integers(args[1], "array.transpose: axes").map(zeroBased)
       }
 
-      guard axes.count == arrayData.ndim else {
-        throw LuaError.callbackError("array.transpose: axes must have same length as ndim")
+      guard axes.sorted() == Array(0..<arrayData.ndim) else {
+        throw LuaError.callbackError("array.transpose: axes must name every axis once")
       }
 
       let newShape = axes.map { arrayData.shape[$0] }
@@ -3286,7 +3189,7 @@
         throw LuaError.callbackError("array.sum: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var result: Double = 0
         vDSP_sveD(slice, 1, &result, vDSP_Length(slice.count))
         return result
@@ -3312,7 +3215,7 @@
         throw LuaError.callbackError("array.mean: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var result: Double = 0
         vDSP_meanvD(slice, 1, &result, vDSP_Length(slice.count))
         return result
@@ -3346,7 +3249,7 @@
         throw LuaError.callbackError("array.std: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var mean: Double = 0
         vDSP_meanvD(slice, 1, &mean, vDSP_Length(slice.count))
 
@@ -3388,7 +3291,7 @@
         throw LuaError.callbackError("array.var: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var mean: Double = 0
         vDSP_meanvD(slice, 1, &mean, vDSP_Length(slice.count))
 
@@ -3422,7 +3325,7 @@
         throw LuaError.callbackError("array.min: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var result: Double = 0
         vDSP_minvD(slice, 1, &result, vDSP_Length(slice.count))
         return result
@@ -3448,7 +3351,7 @@
         throw LuaError.callbackError("array.max: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var result: Double = 0
         vDSP_maxvD(slice, 1, &result, vDSP_Length(slice.count))
         return result
@@ -3475,7 +3378,7 @@
         throw LuaError.callbackError("array.argmin: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var minVal: Double = 0
         var minIdx: vDSP_Length = 0
         vDSP_minviD(slice, 1, &minVal, &minIdx, vDSP_Length(slice.count))
@@ -3503,7 +3406,7 @@
         throw LuaError.callbackError("array.argmax: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var maxVal: Double = 0
         var maxIdx: vDSP_Length = 0
         vDSP_maxviD(slice, 1, &maxVal, &maxIdx, vDSP_Length(slice.count))
@@ -3532,7 +3435,7 @@
         throw LuaError.callbackError("array.prod: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { slice in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
         var result: Double = 1
         for val in slice {
           result *= val
@@ -3801,7 +3704,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = args.count > 1 ? args[1].intValue : nil
+      let axis = try optionalInteger(args, at: 1, "array.cumsum: axis")
 
       if axis == nil {
         // Flatten and compute cumulative sum
@@ -3826,7 +3729,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = args.count > 1 ? args[1].intValue : nil
+      let axis = try optionalInteger(args, at: 1, "array.cumprod: axis")
 
       if axis == nil {
         // Flatten and compute cumulative product
@@ -3849,7 +3752,7 @@
     private static func cumulativeAlongAxis(
       _ arrayData: ArrayData, axis: Int, initialValue: Double, op: (Double, Double) -> Double
     ) throws -> LuaValue {
-      let axisIndex = axis - 1  // Convert to 0-based
+      let axisIndex = zeroBased(axis)
       guard axisIndex >= 0 && axisIndex < arrayData.ndim else {
         throw LuaError.callbackError("array.cum*: axis out of range")
       }
@@ -3865,14 +3768,15 @@
 
       // Calculate iteration pattern
       let innerSize = strides[axisIndex]  // Elements after axis position
-      let outerCount = arrayData.size / (axisSize * innerSize)  // Complete outer blocks
+      let blockSize = axisSize * innerSize
+      let outerCount = blockSize == 0 ? 0 : arrayData.size / blockSize  // Complete outer blocks
 
       for outerIdx in 0..<outerCount {
         for innerIdx in 0..<innerSize {
           var cumVal = initialValue
 
           for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * (axisSize * innerSize) + axisPos * innerSize + innerIdx
+            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
             cumVal = op(cumVal, arrayData.data[flatIdx])
             result[flatIdx] = cumVal
           }
@@ -3890,7 +3794,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = args.count > 1 ? args[1].intValue : nil
+      let axis = try optionalInteger(args, at: 1, "array.sort: axis")
 
       if axis == nil {
         // Sort flattened array
@@ -3903,7 +3807,7 @@
     }
 
     private static func sortAlongAxis(_ arrayData: ArrayData, axis: Int) throws -> LuaValue {
-      let axisIndex = axis - 1  // Convert to 0-based
+      let axisIndex = zeroBased(axis)
       guard axisIndex >= 0 && axisIndex < arrayData.ndim else {
         throw LuaError.callbackError("array.sort: axis out of range")
       }
@@ -3918,21 +3822,22 @@
       }
 
       let innerSize = strides[axisIndex]
-      let outerCount = arrayData.size / (axisSize * innerSize)
+      let blockSize = axisSize * innerSize
+      let outerCount = blockSize == 0 ? 0 : arrayData.size / blockSize
 
       for outerIdx in 0..<outerCount {
         for innerIdx in 0..<innerSize {
           // Collect slice values
           var slice = [Double](repeating: 0, count: axisSize)
           for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * (axisSize * innerSize) + axisPos * innerSize + innerIdx
+            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
             slice[axisPos] = result[flatIdx]
           }
 
           // Sort and write back
           slice.sort()
           for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * (axisSize * innerSize) + axisPos * innerSize + innerIdx
+            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
             result[flatIdx] = slice[axisPos]
           }
         }
@@ -3947,7 +3852,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = args.count > 1 ? args[1].intValue : nil
+      let axis = try optionalInteger(args, at: 1, "array.argsort: axis")
 
       if axis == nil {
         // Argsort flattened array - return 1-based indices
@@ -3962,7 +3867,7 @@
     }
 
     private static func argsortAlongAxis(_ arrayData: ArrayData, axis: Int) throws -> LuaValue {
-      let axisIndex = axis - 1
+      let axisIndex = zeroBased(axis)
       guard axisIndex >= 0 && axisIndex < arrayData.ndim else {
         throw LuaError.callbackError("array.argsort: axis out of range")
       }
@@ -3976,14 +3881,15 @@
       }
 
       let innerSize = strides[axisIndex]
-      let outerCount = arrayData.size / (axisSize * innerSize)
+      let blockSize = axisSize * innerSize
+      let outerCount = blockSize == 0 ? 0 : arrayData.size / blockSize
 
       for outerIdx in 0..<outerCount {
         for innerIdx in 0..<innerSize {
           // Collect slice with indices
           var indexed = [(idx: Int, val: Double)](repeating: (0, 0), count: axisSize)
           for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * (axisSize * innerSize) + axisPos * innerSize + innerIdx
+            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
             indexed[axisPos] = (axisPos + 1, arrayData.data[flatIdx])  // 1-based index
           }
 
@@ -3992,7 +3898,7 @@
 
           // Write sorted indices
           for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * (axisSize * innerSize) + axisPos * innerSize + innerIdx
+            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
             result[flatIdx] = Double(indexed[axisPos].idx)
           }
         }
@@ -4178,13 +4084,7 @@
 
       // If no axis specified, return global median
       if args.count < 2 || args[1] == .nil {
-        let sorted = arrayData.data.sorted()
-        let n = sorted.count
-        if n % 2 == 1 {
-          return .number(sorted[n / 2])
-        } else {
-          return .number((sorted[n / 2 - 1] + sorted[n / 2]) / 2.0)
-        }
+        return .number(median(arrayData.data))
       }
 
       // Axis-wise reduction
@@ -4192,15 +4092,16 @@
         throw LuaError.callbackError("array.median: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { values in
-        let sorted = values.sorted()
-        let n = sorted.count
-        if n % 2 == 1 {
-          return sorted[n / 2]
-        } else {
-          return (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0
-        }
-      }
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: median)
+    }
+
+    /// The middle value, or NaN if there are no values, as in NumPy.
+    private static func median(_ values: [Double]) -> Double {
+      guard !values.isEmpty else { return .nan }
+      let sorted = values.sorted()
+      let middle = sorted.count / 2
+      if sorted.count % 2 == 1 { return sorted[middle] }
+      return (sorted[middle - 1] + sorted[middle]) / 2.0
     }
 
     private static func percentileCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -4213,7 +4114,8 @@
         throw LuaError.callbackError("array.percentile: percentile must be a number")
       }
 
-      if q < 0 || q > 100 {
+      // Written so that NaN fails too
+      guard q >= 0 && q <= 100 else {
         throw LuaError.callbackError("array.percentile: percentile must be between 0 and 100")
       }
 
@@ -4231,7 +4133,7 @@
         throw LuaError.callbackError("array.percentile: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { values in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { values in
         computeQuantile(values.sorted(), fraction: fraction)
       }
     }
@@ -4246,7 +4148,8 @@
         throw LuaError.callbackError("array.quantile: quantile must be a number")
       }
 
-      if q < 0 || q > 1 {
+      // Written so that NaN fails too
+      guard q >= 0 && q <= 1 else {
         throw LuaError.callbackError("array.quantile: quantile must be between 0 and 1")
       }
 
@@ -4261,7 +4164,7 @@
         throw LuaError.callbackError("array.quantile: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { values in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { values in
         computeQuantile(values.sorted(), fraction: q)
       }
     }
@@ -4289,23 +4192,20 @@
       let arrayData = try extractArrayData(args[0])
       let data = arrayData.data
 
-      // Default to 10 bins
-      let numBins: Int
-      if args.count > 1, let binsArg = args[1].intValue {
-        numBins = binsArg
-      } else {
-        numBins = 10
+      let numBins = try optionalInteger(args, at: 1, "array.histogram: bins") ?? 10
+      guard numBins >= 1 else {
+        throw LuaError.callbackError("array.histogram: bins must be positive")
       }
+      try elementCount([numBins], "array.histogram")
 
       // Determine range
-      var minVal: Double
-      var maxVal: Double
+      var minVal = data.min() ?? 0
+      var maxVal = data.max() ?? 0
       if args.count > 2, let range = args[2].arrayValue, range.count >= 2 {
-        minVal = range[0].numberValue ?? data.min()!
-        maxVal = range[1].numberValue ?? data.max()!
-      } else {
-        minVal = data.min() ?? 0
-        maxVal = data.max() ?? 0
+        minVal = range[0].numberValue ?? minVal
+        maxVal = range[1].numberValue ?? maxVal
+      } else if data.contains(where: \.isNaN) {
+        throw LuaError.callbackError("array.histogram: NaN in the data requires a range")
       }
 
       // Handle edge case where min == max
@@ -4315,20 +4215,19 @@
       }
 
       let binWidth = (maxVal - minVal) / Double(numBins)
+      guard binWidth.isFinite, binWidth > 0 else {
+        throw LuaError.callbackError(
+          "array.histogram: cannot divide the range from \(minVal) to \(maxVal) into \(numBins) bins")
+      }
 
       // Calculate bin edges (numBins + 1 edges)
-      var edges: [Double] = []
-      for i in 0...numBins {
-        edges.append(minVal + Double(i) * binWidth)
-      }
+      let edges = (0...numBins).map { minVal + Double($0) * binWidth }
 
       // Count values in each bin
       var counts = [Double](repeating: 0, count: numBins)
-      for val in data {
-        if val < minVal || val > maxVal { continue }
-        var binIdx = Int((val - minVal) / binWidth)
-        // Handle edge case where val == maxVal
-        if binIdx >= numBins { binIdx = numBins - 1 }
+      for val in data where val >= minVal && val <= maxVal {
+        // val == maxVal belongs to the last bin
+        let binIdx = min(Int((val - minVal) / binWidth), numBins - 1)
         counts[binIdx] += 1
       }
 
@@ -4357,23 +4256,22 @@
       }
 
       // Get optional minlength
-      let minlength = args.count > 2 ? (args[2].intValue ?? 0) : 0
+      let minlength = try optionalInteger(args, at: 2, "array.bincount: minlength") ?? 0
 
-      // Find max value to determine output size
-      var maxVal = 0
-      for val in arrayData.data {
-        if val < 0 || val.truncatingRemainder(dividingBy: 1) != 0 {
+      let bins = try arrayData.data.map { val in
+        guard let bin = Int(exactly: val), bin >= 0 else {
           throw LuaError.callbackError("array.bincount: input must contain non-negative integers")
         }
-        maxVal = max(maxVal, Int(val))
+        return bin
       }
 
-      let outputSize = max(maxVal + 1, minlength)
+      // The largest value determines the output size
+      let outputSize = max((bins.max() ?? 0) + 1, minlength)
+      try elementCount([outputSize], "array.bincount")
       var counts = [Double](repeating: 0, count: outputSize)
 
       // Count occurrences (with optional weights)
-      for (i, val) in arrayData.data.enumerated() {
-        let idx = Int(val)
+      for (i, idx) in bins.enumerated() {
         if let w = weights {
           counts[idx] += w[i]
         } else {
@@ -4404,7 +4302,7 @@
         throw LuaError.callbackError("array.ptp: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: axis - 1) { values in
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { values in
         guard let minV = values.min(), let maxV = values.max() else { return 0 }
         return maxV - minV
       }
@@ -4425,13 +4323,13 @@
 
       let rows = arrayData.shape[0]
       let cols = arrayData.shape[1]
-      let offset = args.count > 1 ? (args[1].intValue ?? 0) : 0
+      let offset = try optionalInteger(args, at: 1, "array.trace: offset") ?? 0
 
       var trace = 0.0
       let n = min(rows, cols)
       for i in 0..<n {
         let row = i
-        let col = i + offset
+        let col = i &+ offset  // wraps to a negative column for a huge offset
         if col >= 0 && col < cols && row >= 0 && row < rows {
           trace += arrayData.data[row * cols + col]
         }
@@ -4451,27 +4349,19 @@
         throw LuaError.callbackError("array.diagonal: input must be 2D")
       }
 
-      let rows = arrayData.shape[0]
-      let cols = arrayData.shape[1]
-      let offset = args.count > 1 ? (args[1].intValue ?? 0) : 0
+      let offset = try optionalInteger(args, at: 1, "array.diagonal: offset") ?? 0
+      return createArrayTable(diagonal(of: arrayData, offset: offset))
+    }
 
-      var diagonal: [Double] = []
-
-      if offset >= 0 {
-        // Upper diagonal or main diagonal
-        let n = min(rows, cols - offset)
-        for i in 0..<n {
-          diagonal.append(arrayData.data[i * cols + (i + offset)])
-        }
-      } else {
-        // Lower diagonal
-        let n = min(rows + offset, cols)
-        for i in 0..<n {
-          diagonal.append(arrayData.data[(i - offset) * cols + i])
-        }
-      }
-
-      return createArrayTable(ArrayData(shape: [diagonal.count], data: diagonal))
+    /// The elements of a diagonal, none if the offset lies outside of the matrix.
+    private static func diagonal(of matrix: ArrayData, offset: Int) -> ArrayData {
+      let rows = matrix.shape[0]
+      let cols = matrix.shape[1]
+      let firstRow = offset < 0 ? 0 - max(offset, -rows) : 0
+      let firstCol = offset > 0 ? min(offset, cols) : 0
+      let count = min(rows - firstRow, cols - firstCol)
+      let elements = (0..<count).map { matrix.data[(firstRow + $0) * cols + firstCol + $0] }
+      return ArrayData(shape: [count], data: elements)
     }
 
     private static func diagCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -4480,12 +4370,15 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let k = args.count > 1 ? (args[1].intValue ?? 0) : 0
+      let k = try optionalInteger(args, at: 1, "array.diag: k") ?? 0
 
       if arrayData.ndim == 1 {
         // Create diagonal matrix from 1D array
+        guard k.magnitude <= UInt(maximumElementCount) else {
+          throw LuaError.callbackError("array.diag: k is too large")
+        }
         let n = arrayData.size + abs(k)
-        var result = [Double](repeating: 0, count: n * n)
+        var result = [Double](repeating: 0, count: try elementCount([n, n], "array.diag"))
 
         for i in 0..<arrayData.size {
           let row = k >= 0 ? i : i - k
@@ -4495,25 +4388,7 @@
 
         return createArrayTable(ArrayData(shape: [n, n], data: result))
       } else if arrayData.ndim == 2 {
-        // Extract diagonal from 2D matrix (same as diagonal)
-        let rows = arrayData.shape[0]
-        let cols = arrayData.shape[1]
-
-        var diagonal: [Double] = []
-
-        if k >= 0 {
-          let n = min(rows, cols - k)
-          for i in 0..<n {
-            diagonal.append(arrayData.data[i * cols + (i + k)])
-          }
-        } else {
-          let n = min(rows + k, cols)
-          for i in 0..<n {
-            diagonal.append(arrayData.data[(i - k) * cols + i])
-          }
-        }
-
-        return createArrayTable(ArrayData(shape: [diagonal.count], data: diagonal))
+        return createArrayTable(diagonal(of: arrayData, offset: k))
       } else {
         throw LuaError.callbackError("array.diag: input must be 1D or 2D")
       }
@@ -4533,7 +4408,7 @@
 
       let m = arr1.size
       let n = arr2.size
-      var result = [Double](repeating: 0, count: m * n)
+      var result = [Double](repeating: 0, count: try elementCount([m, n], "array.outer"))
 
       for i in 0..<m {
         for j in 0..<n {
@@ -4551,17 +4426,17 @@
         throw LuaError.callbackError("array.eye: requires n (number of rows)")
       }
 
-      let m = args.count > 1 ? (args[1].intValue ?? n) : n
-      let k = args.count > 2 ? (args[2].intValue ?? 0) : 0
+      let m = try optionalInteger(args, at: 1, "array.eye: m") ?? n
+      let k = try optionalInteger(args, at: 2, "array.eye: k") ?? 0
 
-      let size = n * m
+      let size = try elementCount([n, m], "array.eye")
       try trackArrayAllocation(count: size)
       var data = [Double](repeating: 0, count: size)
 
       let diagLen = min(n, m)
       for i in 0..<diagLen {
         let row = i
-        let col = i + k
+        let col = i &+ k  // wraps to a negative column for a huge k
         if col >= 0 && col < m && row >= 0 && row < n {
           data[row * m + col] = 1.0
         }
@@ -4575,7 +4450,7 @@
         throw LuaError.callbackError("array.identity: requires n (size)")
       }
 
-      let size = n * n
+      let size = try elementCount([n, n], "array.identity")
       try trackArrayAllocation(count: size)
       var data = [Double](repeating: 0, count: size)
       for i in 0..<n {
@@ -4590,22 +4465,7 @@
         throw LuaError.callbackError("array.empty: requires shape argument")
       }
 
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1
-        while let dim = tbl[String(i)]?.intValue {
-          shape.append(dim)
-          i += 1
-        }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-
-      guard !shape.isEmpty else {
-        throw LuaError.callbackError("array.empty: invalid shape")
-      }
+      let shape = try shape(from: arg, "array.empty")
 
       let size = shape.reduce(1, *)
       try trackArrayAllocation(count: size)
@@ -4692,8 +4552,7 @@
         throw LuaError.callbackError("array.copy: missing argument")
       }
 
-      let arrayData = try extractArrayData(arg)
-      return createArrayTable(ArrayData(shape: arrayData.shape, data: arrayData.data))
+      return createArrayTable(try extractArrayData(arg))
     }
 
     private static func dotCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -4724,7 +4583,11 @@
         let K = arr1.shape[1]
         let N = arr2.shape[1]
 
-        var result = [Double](repeating: 0, count: M * N)
+        var result = [Double](repeating: 0, count: try elementCount([M, N], "array.dot"))
+        // BLAS ends the process for a matrix without rows or columns
+        guard M > 0, N > 0, K > 0 else {
+          return createArrayTable(ArrayData(shape: [M, N], data: result))
+        }
         cblas_dgemm(
           CblasRowMajor, CblasNoTrans, CblasNoTrans,
           Int32(M), Int32(N), Int32(K),
@@ -4745,6 +4608,9 @@
         let N = arr1.shape[1]
 
         var result = [Double](repeating: 0, count: M)
+        guard M > 0, N > 0 else {
+          return createArrayTable(ArrayData(shape: [M], data: result))
+        }
         cblas_dgemv(
           CblasRowMajor, CblasNoTrans,
           Int32(M), Int32(N),
@@ -4766,8 +4632,8 @@
       }
 
       // Get axis (default 0, but 1-based in Lua so default 1)
-      let axis = (args.count >= 2 ? args[1].intValue : nil) ?? 1
-      let axis0 = axis - 1  // Convert to 0-based
+      let axis = try optionalInteger(args, at: 1, "array.concatenate: axis") ?? 1
+      let axis0 = zeroBased(axis)
 
       // Extract arrays from table
       var arrays: [ArrayData] = []
@@ -4810,7 +4676,7 @@
       var resultShape = baseShape
       resultShape[axis0] = arrays.reduce(0) { $0 + $1.shape[axis0] }
 
-      let resultSize = resultShape.reduce(1, *)
+      let resultSize = try elementCount(resultShape, "array.concatenate")
       var resultData = [Double](repeating: 0, count: resultSize)
 
       // Calculate strides for result
@@ -4855,8 +4721,8 @@
         throw LuaError.callbackError("array.stack: missing arrays argument")
       }
 
-      let axis = (args.count >= 2 ? args[1].intValue : nil) ?? 1
-      let axis0 = axis - 1
+      let axis = try optionalInteger(args, at: 1, "array.stack: axis") ?? 1
+      let axis0 = zeroBased(axis)
 
       // Extract arrays
       var arrays: [ArrayData] = []
@@ -4884,11 +4750,15 @@
         }
       }
 
+      guard axis0 >= 0 && axis0 <= baseShape.count else {
+        throw LuaError.callbackError("array.stack: axis out of bounds")
+      }
+
       // Insert new axis
       var resultShape = baseShape
       resultShape.insert(arrays.count, at: axis0)
 
-      let resultSize = resultShape.reduce(1, *)
+      let resultSize = try elementCount(resultShape, "array.stack")
       var resultData = [Double](repeating: 0, count: resultSize)
 
       // Calculate strides
@@ -4930,8 +4800,8 @@
       }
 
       let arrayData = try extractArrayData(args[0])
-      let axis = (args.count >= 3 ? args[2].intValue : nil) ?? 1
-      let axis0 = axis - 1
+      let axis = try optionalInteger(args, at: 2, "array.split: axis") ?? 1
+      let axis0 = zeroBased(axis)
 
       guard axis0 >= 0 && axis0 < arrayData.ndim else {
         throw LuaError.callbackError("array.split: axis out of bounds")
@@ -4943,20 +4813,20 @@
       // Determine split points
       if let sections = args[1].intValue {
         // Equal split
+        guard sections >= 1 else {
+          throw LuaError.callbackError("array.split: number of sections must be positive")
+        }
+        try elementCount([sections], "array.split")
         guard axisSize % sections == 0 else {
           throw LuaError.callbackError("array.split: array not evenly divisible")
         }
         let chunkSize = axisSize / sections
-        for i in 1..<sections {
-          splitPoints.append(i * chunkSize)
-        }
-      } else if let indices = args[1].arrayValue {
-        splitPoints = indices.compactMap { $0.intValue }
-      } else if let tbl = args[1].tableValue {
-        var i = 1
-        while let idx = tbl[String(i)]?.intValue {
-          splitPoints.append(idx)
-          i += 1
+        splitPoints = (1..<sections).map { $0 * chunkSize }
+      } else {
+        // As in NumPy, a negative index counts from the end, and one beyond the
+        // array stands for its end
+        splitPoints = try integers(args[1], "array.split: indices").map { index in
+          min(max(0, index < 0 ? axisSize + index : index), axisSize)
         }
       }
 
@@ -4968,7 +4838,7 @@
       for endIdx in allPoints {
         // Create sub-array shape
         var subShape = arrayData.shape
-        subShape[axis0] = endIdx - prevIdx
+        subShape[axis0] = max(0, endIdx - prevIdx)  // empty if the indices go back
         let subSize = subShape.reduce(1, *)
         var subData = [Double](repeating: 0, count: subSize)
 
@@ -5010,20 +4880,7 @@
 
       let arrayData = try extractArrayData(args[0])
 
-      // Parse reps - can be a single integer or array of integers
-      var reps: [Int] = []
-      if let singleRep = args[1].intValue {
-        reps = [singleRep]
-      } else if let repArray = args[1].arrayValue {
-        reps = repArray.compactMap { $0.intValue }
-      } else if let repTable = args[1].tableValue {
-        var i = 1
-        while let rep = repTable[String(i)]?.intValue {
-          reps.append(rep)
-          i += 1
-        }
-      }
-
+      var reps = try integers(args[1], "array.tile: reps")
       guard !reps.isEmpty else {
         throw LuaError.callbackError("array.tile: reps must be non-empty")
       }
@@ -5042,10 +4899,11 @@
       // Calculate result shape
       var resultShape = [Int]()
       for i in 0..<sourceShape.count {
-        resultShape.append(sourceShape[i] * reps[i])
+        // The product may be 0, but no factor may be negative or too large
+        resultShape.append(try elementCount([sourceShape[i], reps[i]], "array.tile"))
       }
 
-      let resultSize = resultShape.reduce(1, *)
+      let resultSize = try elementCount(resultShape, "array.tile")
       var resultData = [Double](repeating: 0, count: resultSize)
 
       // Calculate strides for result
@@ -5096,15 +4954,15 @@
         guard let axis = args[2].intValue else {
           throw LuaError.callbackError("array.rep: axis must be an integer")
         }
-        let axis0 = axis - 1
+        let axis0 = zeroBased(axis)
         guard axis0 >= 0 && axis0 < arrayData.ndim else {
           throw LuaError.callbackError("array.rep: axis out of bounds")
         }
 
         var resultShape = arrayData.shape
-        resultShape[axis0] *= repeats
+        resultShape[axis0] = try elementCount([resultShape[axis0], repeats], "array.rep")
 
-        let resultSize = resultShape.reduce(1, *)
+        let resultSize = try elementCount(resultShape, "array.rep")
         var resultData = [Double](repeating: 0, count: resultSize)
 
         // Calculate strides
@@ -5142,7 +5000,9 @@
         return createArrayTable(ArrayData(shape: resultShape, data: resultData))
       } else {
         // No axis: flatten and repeat each element
+        let resultSize = try elementCount([arrayData.size, repeats], "array.rep")
         var resultData = [Double]()
+        resultData.reserveCapacity(resultSize)
         for val in arrayData.data {
           for _ in 0..<repeats {
             resultData.append(val)
@@ -5169,7 +5029,7 @@
       guard let axis = args[1].intValue else {
         throw LuaError.callbackError("array.flip: axis must be an integer")
       }
-      let axis0 = axis - 1
+      let axis0 = zeroBased(axis)
       guard axis0 >= 0 && axis0 < arrayData.ndim else {
         throw LuaError.callbackError("array.flip: axis out of bounds")
       }
@@ -5215,6 +5075,7 @@
       guard let shift = args[1].intValue else {
         throw LuaError.callbackError("array.roll: shift must be an integer")
       }
+      guard arrayData.size > 0 else { return createArrayTable(arrayData) }
 
       // If no axis specified, roll over flattened array
       if args.count < 3 || args[2] == .nil {
@@ -5231,7 +5092,7 @@
       guard let axis = args[2].intValue else {
         throw LuaError.callbackError("array.roll: axis must be an integer")
       }
-      let axis0 = axis - 1
+      let axis0 = zeroBased(axis)
       guard axis0 >= 0 && axis0 < arrayData.ndim else {
         throw LuaError.callbackError("array.roll: axis out of bounds")
       }
@@ -5278,52 +5139,16 @@
 
       let arrayData = try extractArrayData(args[0])
 
-      // Parse pad_width: can be single int, or array of pairs
-      var padBefore = [Int](repeating: 0, count: arrayData.ndim)
-      var padAfter = [Int](repeating: 0, count: arrayData.ndim)
+      let (padBefore, padAfter) = try padWidths(args[1], ndim: arrayData.ndim)
 
-      if let singlePad = args[1].intValue {
-        // Same padding for all axes
-        for i in 0..<arrayData.ndim {
-          padBefore[i] = singlePad
-          padAfter[i] = singlePad
-        }
-      } else if let padArray = args[1].arrayValue {
-        // Can be [before, after] for all or [[b1,a1], [b2,a2], ...] for each axis
-        if padArray.count == 2 && padArray[0].intValue != nil {
-          // [before, after] for all axes
-          let before = padArray[0].intValue ?? 0
-          let after = padArray[1].intValue ?? 0
-          for i in 0..<arrayData.ndim {
-            padBefore[i] = before
-            padAfter[i] = after
-          }
-        } else {
-          // [[b1,a1], [b2,a2], ...] for each axis
-          for (i, padVal) in padArray.enumerated() {
-            if i >= arrayData.ndim { break }
-            if let pair = padVal.arrayValue, pair.count >= 2 {
-              padBefore[i] = pair[0].intValue ?? 0
-              padAfter[i] = pair[1].intValue ?? 0
-            }
-          }
-        }
-      } else if let padTable = args[1].tableValue {
-        // Handle table format
-        var i = 1
-        var axisIdx = 0
-        while let pair = padTable[String(i)], axisIdx < arrayData.ndim {
-          if let pairArray = pair.arrayValue, pairArray.count >= 2 {
-            padBefore[axisIdx] = pairArray[0].intValue ?? 0
-            padAfter[axisIdx] = pairArray[1].intValue ?? 0
-          }
-          i += 1
-          axisIdx += 1
-        }
-      }
-
-      // Get mode (default: "constant")
       let mode = args.count >= 3 ? (args[2].stringValue ?? "constant") : "constant"
+      guard ["constant", "edge", "wrap", "reflect"].contains(mode) else {
+        throw LuaError.callbackError(
+          "array.pad: mode must be 'constant', 'edge', 'wrap' or 'reflect'")
+      }
+      guard mode == "constant" || arrayData.size > 0 else {
+        throw LuaError.callbackError("array.pad: an empty array has no values for mode '\(mode)'")
+      }
 
       // Get constant value (default: 0)
       let constantValue = args.count >= 4 ? (args[3].numberValue ?? 0.0) : 0.0
@@ -5334,7 +5159,7 @@
         resultShape.append(arrayData.shape[i] + padBefore[i] + padAfter[i])
       }
 
-      let resultSize = resultShape.reduce(1, *)
+      let resultSize = try elementCount(resultShape, "array.pad")
       var resultData = [Double](repeating: constantValue, count: resultSize)
 
       // Calculate strides
@@ -5439,6 +5264,38 @@
       return createArrayTable(ArrayData(shape: resultShape, data: resultData))
     }
 
+    /// The widths before and after each axis: from one number or one pair for all
+    /// axes, or from a list with a pair for each axis.
+    private static func padWidths(_ value: LuaValue, ndim: Int) throws
+      -> (before: [Int], after: [Int])
+    {
+      func pair(_ value: LuaValue) throws -> (Int, Int) {
+        let widths = try integers(value, "array.pad: pad_width")
+        guard let before = widths.first, let after = widths.last, widths.count <= 2 else {
+          throw LuaError.callbackError("array.pad: pad_width needs pairs of {before, after}")
+        }
+        // The limit keeps the sum of size and widths from overflowing
+        guard (0...maximumElementCount).contains(before), (0...maximumElementCount).contains(after)
+        else {
+          throw LuaError.callbackError("array.pad: pad_width is negative or too large")
+        }
+        return (before, after)
+      }
+
+      var before = [Int](repeating: 0, count: ndim)
+      var after = before
+      if let axes = listItems(value), axes.first?.numberValue == nil {
+        for (axis, widths) in axes.prefix(ndim).enumerated() {
+          (before[axis], after[axis]) = try pair(widths)
+        }
+      } else {
+        let (first, second) = try pair(value)
+        before = before.map { _ in first }
+        after = after.map { _ in second }
+      }
+      return (before, after)
+    }
+
     /// insert: Insert values along the given axis before the given indices
     private static func insertCallback(_ args: [LuaValue]) throws -> LuaValue {
       guard args.count >= 3 else {
@@ -5447,19 +5304,7 @@
 
       let arrayData = try extractArrayData(args[0])
 
-      // Parse indices
-      var indices: [Int] = []
-      if let singleIdx = args[1].intValue {
-        indices = [singleIdx - 1]  // Convert to 0-based
-      } else if let idxArray = args[1].arrayValue {
-        indices = idxArray.compactMap { ($0.intValue ?? 0) - 1 }
-      } else if let idxTable = args[1].tableValue {
-        var i = 1
-        while let idx = idxTable[String(i)]?.intValue {
-          indices.append(idx - 1)
-          i += 1
-        }
-      }
+      let indices = try integers(args[1], "array.insert: indices").map(zeroBased)
 
       // Parse values
       var values: [Double] = []
@@ -5490,9 +5335,13 @@
         guard let axis = args[3].intValue else {
           throw LuaError.callbackError("array.insert: axis must be an integer")
         }
-        let axis0 = axis - 1
+        let axis0 = zeroBased(axis)
         guard axis0 >= 0 && axis0 < arrayData.ndim else {
           throw LuaError.callbackError("array.insert: axis out of bounds")
+        }
+
+        guard indices.allSatisfy({ (0...arrayData.shape[axis0]).contains($0) }) else {
+          throw LuaError.callbackError("array.insert: index out of bounds")
         }
 
         // For multi-dimensional insert along axis
@@ -5500,7 +5349,7 @@
         var resultShape = arrayData.shape
         resultShape[axis0] += numInserts
 
-        let resultSize = resultShape.reduce(1, *)
+        let resultSize = try elementCount(resultShape, "array.insert")
         var resultData = [Double](repeating: 0, count: resultSize)
 
         // Calculate strides
@@ -5600,7 +5449,7 @@
         var resultData = arrayData.data
         // Sort indices in ascending order and track offset
         for (offset, idx) in indices.sorted().enumerated() {
-          let insertPos = min(max(0, idx + offset), resultData.count)
+          let insertPos = max(0, min(idx, arrayData.size) + offset)
           let val = offset < values.count ? values[offset] : values.last ?? 0.0
           resultData.insert(val, at: insertPos)
         }
@@ -5616,19 +5465,7 @@
 
       let arrayData = try extractArrayData(args[0])
 
-      // Parse indices
-      var indices: [Int] = []
-      if let singleIdx = args[1].intValue {
-        indices = [singleIdx - 1]  // Convert to 0-based
-      } else if let idxArray = args[1].arrayValue {
-        indices = idxArray.compactMap { ($0.intValue ?? 0) - 1 }
-      } else if let idxTable = args[1].tableValue {
-        var i = 1
-        while let idx = idxTable[String(i)]?.intValue {
-          indices.append(idx - 1)
-          i += 1
-        }
-      }
+      let indices = try integers(args[1], "array.delete: indices").map(zeroBased)
 
       guard !indices.isEmpty else {
         throw LuaError.callbackError("array.delete: indices must be non-empty")
@@ -5639,12 +5476,16 @@
         guard let axis = args[2].intValue else {
           throw LuaError.callbackError("array.delete: axis must be an integer")
         }
-        let axis0 = axis - 1
+        let axis0 = zeroBased(axis)
         guard axis0 >= 0 && axis0 < arrayData.ndim else {
           throw LuaError.callbackError("array.delete: axis out of bounds")
         }
 
-        let deleteSet = Set(indices.map { $0 >= 0 ? $0 : arrayData.shape[axis0] + $0 })
+        let axisSize = arrayData.shape[axis0]
+        let deleteSet = Set(indices.map { $0 >= 0 ? $0 : axisSize + $0 })
+        guard deleteSet.allSatisfy({ (0..<axisSize).contains($0) }) else {
+          throw LuaError.callbackError("array.delete: index out of bounds")
+        }
         var resultShape = arrayData.shape
         resultShape[axis0] -= deleteSet.count
 
@@ -5723,7 +5564,7 @@
       let arrayData = try extractArrayData(args[0])
 
       // Get n (default 1)
-      let n = args.count >= 2 ? (args[1].intValue ?? 1) : 1
+      let n = try optionalInteger(args, at: 1, "array.diff: n") ?? 1
       guard n >= 1 else {
         throw LuaError.callbackError("array.diff: n must be positive")
       }
@@ -5734,7 +5575,7 @@
         guard let axis = args[2].intValue else {
           throw LuaError.callbackError("array.diff: axis must be an integer")
         }
-        axis0 = axis - 1
+        axis0 = zeroBased(axis)
       } else {
         axis0 = arrayData.ndim - 1  // Default to last axis
       }
@@ -5817,6 +5658,10 @@
         throw LuaError.callbackError("array.correlate: both inputs must be 1D arrays")
       }
 
+      guard aData.size > 0 && vData.size > 0 else {
+        throw LuaError.callbackError("array.correlate: inputs must not be empty")
+      }
+
       let mode = args.count >= 3 ? (args[2].stringValue ?? "full") : "full"
 
       let a = aData.data
@@ -5882,6 +5727,10 @@
       // Both must be 1D
       guard aData.ndim == 1 && vData.ndim == 1 else {
         throw LuaError.callbackError("array.convolve: both inputs must be 1D arrays")
+      }
+
+      guard aData.size > 0 && vData.size > 0 else {
+        throw LuaError.callbackError("array.convolve: inputs must not be empty")
       }
 
       let mode = args.count >= 3 ? (args[2].stringValue ?? "full") : "full"
@@ -5957,16 +5806,7 @@
       }
 
       // Get axis (optional) - if not specified, compute gradient along all axes
-      let specifiedAxis: Int?
-      if args.count >= 3 && args[2] != .nil {
-        if let a = args[2].intValue {
-          specifiedAxis = a - 1  // Convert to 0-based
-        } else {
-          specifiedAxis = nil
-        }
-      } else {
-        specifiedAxis = nil
-      }
+      let specifiedAxis = try optionalInteger(args, at: 2, "array.gradient: axis").map(zeroBased)
 
       // Helper function to compute gradient along a specific axis
       func computeGradientAlongAxis(_ axis0: Int) -> ArrayData {

@@ -34,15 +34,7 @@
       guard let arg = args.first else {
         throw LuaError.callbackError("array.zeros: missing shape argument")
       }
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1; while let d = tbl[String(i)]?.intValue { shape.append(d); i += 1 }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-      guard !shape.isEmpty else { throw LuaError.callbackError("array.zeros: invalid shape") }
+      let shape = try shape(from: arg, "array.zeros")
       let dtype = ArrayDType(from: args.count > 1 ? args[1].stringValue : nil)
       return ndArrayToLua(NDArray.zeros(shape, dtype: dtype))
     }
@@ -52,15 +44,7 @@
       guard let arg = args.first else {
         throw LuaError.callbackError("array.ones: missing shape argument")
       }
-      var shape: [Int] = []
-      if let arr = arg.arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = arg.tableValue {
-        var i = 1; while let d = tbl[String(i)]?.intValue { shape.append(d); i += 1 }
-      } else if let n = arg.intValue {
-        shape = [n]
-      }
-      guard !shape.isEmpty else { throw LuaError.callbackError("array.ones: invalid shape") }
+      let shape = try shape(from: arg, "array.ones")
       let dtype = ArrayDType(from: args.count > 1 ? args[1].stringValue : nil)
       return ndArrayToLua(NDArray.ones(shape, dtype: dtype))
     }
@@ -70,15 +54,7 @@
       guard args.count >= 2, let value = args[1].numberValue else {
         throw LuaError.callbackError("array.full: requires shape and value")
       }
-      var shape: [Int] = []
-      if let arr = args[0].arrayValue {
-        shape = arr.compactMap { $0.intValue }
-      } else if let tbl = args[0].tableValue {
-        var i = 1; while let d = tbl[String(i)]?.intValue { shape.append(d); i += 1 }
-      } else if let n = args[0].intValue {
-        shape = [n]
-      }
-      guard !shape.isEmpty else { throw LuaError.callbackError("array.full: invalid shape") }
+      let shape = try shape(from: args[0], "array.full")
       let dtype = ArrayDType(from: args.count > 2 ? args[2].stringValue : nil)
       if dtype == .int64 { _ = try int64Values([value]) }
       return ndArrayToLua(NDArray.full(shape, value: value, dtype: dtype))
@@ -92,35 +68,37 @@
       return NDArray(shape: arr.shape, boolData: arr.real.map { $0 != 0 })
     }
 
-    internal static let logicalAndCallback: ([LuaValue]) throws -> LuaValue = { args in
+    /// The two operands of a bool operation, broadcast to a common shape.
+    ///
+    /// ArraySwift combines bool arrays only if their sizes are equal.
+    private static func boolOperands(_ args: [LuaValue], _ function: String) throws
+      -> (NDArray, NDArray)
+    {
       guard args.count >= 2 else {
-        throw LuaError.callbackError("array.logical_and: requires two arguments")
+        throw LuaError.callbackError("\(function): requires two arguments")
       }
-      let a = try extractNDArray(args[0])
-      let b = try extractNDArray(args[1])
-      // Ensure bool dtype inputs so logicalAnd returns .bool storage
-      let result = ensureBoolDtype(a).logicalAnd(ensureBoolDtype(b))
-      return ndArrayToLua(result)
+      let a = ensureBoolDtype(try extractNDArray(args[0]))
+      let b = ensureBoolDtype(try extractNDArray(args[1]))
+      guard a.shape != b.shape else { return (a, b) }
+      let shape = try broadcastShapes(a.shape, b.shape)
+      return (
+        ensureBoolDtype(broadcastTo(a, shape: shape)), ensureBoolDtype(broadcastTo(b, shape: shape))
+      )
+    }
+
+    internal static let logicalAndCallback: ([LuaValue]) throws -> LuaValue = { args in
+      let (a, b) = try boolOperands(args, "array.logical_and")
+      return ndArrayToLua(a.logicalAnd(b))
     }
 
     internal static let logicalOrCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard args.count >= 2 else {
-        throw LuaError.callbackError("array.logical_or: requires two arguments")
-      }
-      let a = try extractNDArray(args[0])
-      let b = try extractNDArray(args[1])
-      let result = ensureBoolDtype(a).logicalOr(ensureBoolDtype(b))
-      return ndArrayToLua(result)
+      let (a, b) = try boolOperands(args, "array.logical_or")
+      return ndArrayToLua(a.logicalOr(b))
     }
 
     internal static let logicalXorCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard args.count >= 2 else {
-        throw LuaError.callbackError("array.logical_xor: requires two arguments")
-      }
-      let a = try extractNDArray(args[0])
-      let b = try extractNDArray(args[1])
-      let result = ensureBoolDtype(a).logicalXor(ensureBoolDtype(b))
-      return ndArrayToLua(result)
+      let (a, b) = try boolOperands(args, "array.logical_xor")
+      return ndArrayToLua(a.logicalXor(b))
     }
 
     internal static let logicalNotCallback: ([LuaValue]) throws -> LuaValue = { args in
@@ -177,84 +155,65 @@
 
     // MARK: - FFT Callbacks
 
-    internal static let fftCallback: ([LuaValue]) throws -> LuaValue = { args in
+    /// The array to transform, checked for what ArraySwift takes for granted.
+    ///
+    /// - Parameter ndim: The number of dimensions it must have, nil for any.
+    private static func fftInput(
+      _ args: [LuaValue], _ function: String, dtype: ArrayDType = .complex128, ndim: Int?
+    ) throws -> NDArray {
       guard let first = args.first else {
-        throw LuaError.callbackError("array.fft: requires a complex128 array")
+        throw LuaError.callbackError("\(function): requires a \(dtype.rawValue) array")
       }
       let a = try extractNDArray(first)
-      guard a.dtype == .complex128 else {
-        throw LuaError.callbackError("array.fft: input must be complex128 (use complex_array)")
+      guard a.dtype == dtype else {
+        let hint = dtype == .complex128 ? " (use complex_array)" : ""
+        throw LuaError.callbackError("\(function): input must be \(dtype.rawValue)\(hint)")
       }
-      return ndArrayToLua(NDArray.fft(a))
+      if let ndim, a.ndim != ndim {
+        throw LuaError.callbackError("\(function): input must be \(ndim)-D")
+      }
+      guard a.size > 0 else {
+        throw LuaError.callbackError("\(function): input must not be empty")
+      }
+      return a
+    }
+
+    internal static let fftCallback: ([LuaValue]) throws -> LuaValue = { args in
+      ndArrayToLua(NDArray.fft(try fftInput(args, "array.fft", ndim: 1)))
     }
 
     internal static let ifftCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let first = args.first else {
-        throw LuaError.callbackError("array.ifft: requires a complex128 array")
-      }
-      let a = try extractNDArray(first)
-      guard a.dtype == .complex128 else {
-        throw LuaError.callbackError("array.ifft: input must be complex128")
-      }
-      return ndArrayToLua(NDArray.ifft(a))
+      ndArrayToLua(NDArray.ifft(try fftInput(args, "array.ifft", ndim: 1)))
     }
 
     internal static let rfftCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let first = args.first else {
-        throw LuaError.callbackError("array.rfft: requires a float64 array")
-      }
-      let a = try extractNDArray(first)
-      guard a.dtype == .float64 else {
-        throw LuaError.callbackError("array.rfft: input must be float64")
-      }
-      return ndArrayToLua(NDArray.rfft(a))
+      ndArrayToLua(NDArray.rfft(try fftInput(args, "array.rfft", dtype: .float64, ndim: 1)))
     }
 
     internal static let fft2Callback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let first = args.first else {
-        throw LuaError.callbackError("array.fft2: requires a 2-D complex128 array")
-      }
-      let a = try extractNDArray(first)
-      guard a.dtype == .complex128 else {
-        throw LuaError.callbackError("array.fft2: input must be complex128")
-      }
-      return ndArrayToLua(NDArray.fft2(a))
+      ndArrayToLua(NDArray.fft2(try fftInput(args, "array.fft2", ndim: 2)))
     }
 
     internal static let ifft2Callback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let first = args.first else {
-        throw LuaError.callbackError("array.ifft2: requires a 2-D complex128 array")
-      }
-      let a = try extractNDArray(first)
-      guard a.dtype == .complex128 else {
-        throw LuaError.callbackError("array.ifft2: input must be complex128")
-      }
-      return ndArrayToLua(NDArray.ifft2(a))
+      ndArrayToLua(NDArray.ifft2(try fftInput(args, "array.ifft2", ndim: 2)))
     }
 
     internal static let fftnCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let first = args.first else {
-        throw LuaError.callbackError("array.fftn/ifftn: requires a complex128 array")
-      }
-      // Second arg (optional): true for forward, false/absent for forward by default
       // We share this callback for fftn and ifftn; caller disambiguates via Lua wrapper.
-      let a = try extractNDArray(first)
-      guard a.dtype == .complex128 else {
-        throw LuaError.callbackError("array.fftn/ifftn: input must be complex128")
-      }
+      let a = try fftInput(args, "array.fftn/ifftn", ndim: nil)
       // args[1] = "inverse" flag if present
       let inverse = args.count > 1 && args[1].boolValue == true
       return ndArrayToLua(inverse ? NDArray.ifftn(a) : NDArray.fftn(a))
     }
 
     internal static let fftfreqCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let nVal = args.first?.numberValue else {
+      guard let n = args.first?.intValue else {
         throw LuaError.callbackError("array.fftfreq: requires n (integer)")
       }
-      let n = Int(nVal)
       guard n > 0 else {
         throw LuaError.callbackError("array.fftfreq: n must be > 0")
       }
+      try elementCount([n], "array.fftfreq")
       let d = args.count > 1 ? (args[1].numberValue ?? 1.0) : 1.0
       return ndArrayToLua(NDArray.fftfreq(n, d: d))
     }
@@ -308,21 +267,24 @@
 
     // MARK: - Advanced Indexing Callbacks
 
+    /// The mask for an array, as a bool array with one element for each of its elements.
+    private static func mask(_ value: LuaValue, for array: NDArray, _ function: String) throws
+      -> NDArray
+    {
+      let mask = ensureBoolDtype(try extractNDArray(value))
+      guard mask.size == array.size else {
+        throw LuaError.callbackError(
+          "\(function): the mask has \(mask.size) elements, the array has \(array.size)")
+      }
+      return mask
+    }
+
     internal static let getmaskCallback: ([LuaValue]) throws -> LuaValue = { args in
       guard args.count >= 2 else {
         throw LuaError.callbackError("array.getmask: requires array and mask arguments")
       }
-      var a = try extractNDArray(args[0])
-      let maskND = try extractNDArray(args[1])
-      // Convert mask to bool dtype if it isn't already
-      let boolMask: NDArray
-      if maskND.dtype == .bool {
-        boolMask = maskND
-      } else {
-        let flags = maskND.real.map { $0 != 0 }
-        boolMask = NDArray(shape: maskND.shape, boolData: flags)
-      }
-      return ndArrayToLua(a.booleanIndex(boolMask))
+      let a = try extractNDArray(args[0])
+      return ndArrayToLua(a.booleanIndex(try mask(args[1], for: a, "array.getmask")))
     }
 
     internal static let gatherCallback: ([LuaValue]) throws -> LuaValue = { args in
@@ -330,22 +292,13 @@
         throw LuaError.callbackError("array.gather: requires array and indices arguments")
       }
       let a = try extractNDArray(args[0])
-      // Accept Lua table of 1-based indices
-      var indices: [Int] = []
-      if let arr = args[1].arrayValue {
-        indices = arr.compactMap { val in
-          guard let n = val.intValue else { return nil }
-          // Convert 1-based Lua index to 0-based
-          return n > 0 ? n - 1 : (a.size + n)
+      // 1-based indices, negative ones count from the end
+      let indices = try integers(args[1], "array.gather: indices").map { index in
+        let position = index < 0 ? a.size + index : zeroBased(index)
+        guard (0..<a.size).contains(position) else {
+          throw LuaError.callbackError("array.gather: index \(index) out of bounds")
         }
-      } else if let tbl = args[1].tableValue {
-        var i = 1
-        while let val = tbl[String(i)] {
-          if let n = val.intValue {
-            indices.append(n > 0 ? n - 1 : a.size + n)
-          }
-          i += 1
-        }
+        return position
       }
       return ndArrayToLua(a[indices: indices])
     }
@@ -369,15 +322,7 @@
         throw LuaError.callbackError("array.maskset: requires array, mask, and scalar value")
       }
       var a = try extractNDArray(args[0])
-      let maskND = try extractNDArray(args[1])
-      let boolMask: NDArray
-      if maskND.dtype == .bool {
-        boolMask = maskND
-      } else {
-        let flags = maskND.real.map { $0 != 0 }
-        boolMask = NDArray(shape: maskND.shape, boolData: flags)
-      }
-      a.maskSet(boolMask, value: value)
+      a.maskSet(try mask(args[1], for: a, "array.maskset"), value: value)
       return ndArrayToLua(a)
     }
   }

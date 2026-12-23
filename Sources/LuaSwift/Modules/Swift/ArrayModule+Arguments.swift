@@ -1,0 +1,212 @@
+//
+//  ArrayModule+Arguments.swift
+//  LuaSwift
+//
+//  Created by Christian C. Berclaz on 2026-12-23.
+//  Copyright © 2026 Christian C. Berclaz. All rights reserved.
+//
+//  SPDX-License-Identifier: Apache-2.0
+//
+//  Location: Sources/LuaSwift/Modules/Swift/ArrayModule+Arguments.swift
+//
+//  Context: Checks of the arguments that a script passes to the array module.
+//  A Swift runtime trap, such as a negative array count or an integer overflow,
+//  ends the host process, and neither `pcall` nor the sandbox can stop it. So
+//  every shape, count and index of a script goes through these functions before
+//  a callback calculates with it.
+//
+//  The second part lets the callbacks that only move elements, which work on
+//  real numbers, handle complex arrays as well.
+//
+//  Neighbors:
+//    ArrayModule.swift, ArrayModule+Phase2Callbacks.swift — use the checks
+//    ArrayModule+Dates.swift — the adapter of the same kind for dates
+//
+
+#if LUASWIFT_ARRAYSWIFT
+
+  import ArraySwift
+  import Foundation
+
+  // MARK: - Shapes, counts and indices
+
+  extension ArrayModule {
+
+    /// The largest number of dimensions, the same as in NumPy.
+    private static let maximumDimensions = 64
+
+    /// More elements than this cannot fit into the memory of the machine.
+    ///
+    /// An element exists twice while a callback returns its result: as a `Double`
+    /// and as the `LuaValue` that goes to the script.
+    static let maximumElementCount: Int = {
+      let bytesPerElement = MemoryLayout<Double>.stride + MemoryLayout<LuaValue>.stride
+      return Int(ProcessInfo.processInfo.physicalMemory / UInt64(bytesPerElement))
+    }()
+
+    /// The number of elements of an array with this shape, checked before anything is allocated.
+    ///
+    /// - Throws: An error if a dimension is negative, or if the array is too large. After
+    ///   this check no product of the dimensions overflows, so strides are safe too.
+    @discardableResult
+    static func elementCount(_ shape: [Int], _ function: String) throws -> Int {
+      guard shape.count <= maximumDimensions else {
+        throw LuaError.callbackError("\(function): more than \(maximumDimensions) dimensions")
+      }
+      guard shape.allSatisfy({ $0 >= 0 }) else {
+        throw LuaError.callbackError("\(function): negative size in shape \(shape)")
+      }
+
+      // The strides of an empty array are products of its other dimensions
+      var product = 1
+      for dimension in shape where dimension > 0 {
+        let (next, overflow) = product.multipliedReportingOverflow(by: dimension)
+        guard !overflow, next <= maximumElementCount else {
+          throw LuaError.callbackError(
+            "\(function): shape \(shape) is too large for the memory of this machine")
+        }
+        product = next
+      }
+      return shape.contains(0) ? 0 : product
+    }
+
+    /// The shape that a script passed, as a table or as a single number.
+    static func shape(from value: LuaValue, _ function: String) throws -> [Int] {
+      let shape = try integers(value, "\(function): shape")
+      guard !shape.isEmpty else {
+        throw LuaError.callbackError("\(function): invalid shape")
+      }
+      try elementCount(shape, function)
+      return shape
+    }
+
+    /// The integers that a script passed, as a table or as a single number.
+    ///
+    /// - Parameter name: The function and its argument, for the error.
+    static func integers(_ value: LuaValue, _ name: String) throws -> [Int] {
+      if let single = value.intValue { return [single] }
+      guard let items = listItems(value) else {
+        throw LuaError.callbackError("\(name) must be an integer or a table of integers")
+      }
+      return try items.map { item in
+        guard let integer = item.intValue else {
+          throw LuaError.callbackError("\(name) must contain only integers")
+        }
+        return integer
+      }
+    }
+
+    /// The elements of a Lua list, or nil if the value is not a table.
+    static func listItems(_ value: LuaValue) -> [LuaValue]? {
+      if let array = value.arrayValue { return array }
+      guard let table = value.tableValue else { return nil }
+      var items: [LuaValue] = []
+      while let item = table[String(items.count + 1)] { items.append(item) }
+      return items
+    }
+
+    /// An optional integer argument, or nil if the script left it out.
+    ///
+    /// - Parameter name: The function and its argument, for the error.
+    static func optionalInteger(_ args: [LuaValue], at index: Int, _ name: String) throws -> Int? {
+      guard index < args.count, args[index] != .nil else { return nil }
+      guard let integer = args[index].intValue else {
+        throw LuaError.callbackError("\(name) must be an integer")
+      }
+      return integer
+    }
+
+    /// Convert an index that counts from 1, as in Lua, to one that counts from 0.
+    ///
+    /// The smallest integer stays as it is. It is out of bounds either way, and
+    /// subtracting from it would overflow.
+    static func zeroBased(_ index: Int) -> Int {
+      index == .min ? .min : index - 1
+    }
+  }
+
+  // MARK: - Complex arrays in callbacks that move elements
+
+  extension ArrayModule {
+
+    /// Let a callback that only moves elements accept complex arrays.
+    ///
+    /// It runs once with the real and once with the imaginary parts, and the two
+    /// results are joined.
+    /// - Parameters:
+    ///   - values: The indices of arguments that are elements to store. Such an argument may
+    ///     be a number, whose imaginary part is 0. All other numbers are counts or positions
+    ///     and stay the same in both runs.
+    ///   - mask: The index of an argument that selects elements.
+    static func movingElements(
+      values: Set<Int> = [], mask: Int? = nil, _ callback: @escaping Callback
+    ) -> Callback {
+      return { args in
+        let isComplex = args.enumerated().contains { index, argument in
+          index != mask && holdsComplex(argument)
+        }
+        guard isComplex else { return try callback(args) }
+
+        func run(_ part: ComplexPart) throws -> LuaValue {
+          try callback(
+            args.enumerated().map { index, argument in
+              if index == mask { return argument }
+              return values.contains(index) ? part.ofElements(argument) : part.ofArrays(argument)
+            })
+        }
+        return join(real: try run(.real), imaginary: try run(.imaginary))
+      }
+    }
+
+    /// Whether the value is a complex number or array, or a list with one of them.
+    private static func holdsComplex(_ value: LuaValue) -> Bool {
+      if value.isComplex { return true }
+      if let list = value.arrayValue { return list.contains(where: holdsComplex) }
+      return value.tableValue?["dtype"]?.stringValue == ArrayDType.complex128.rawValue
+    }
+
+    /// Selects the real or the imaginary parts of the arguments of a callback.
+    private enum ComplexPart {
+      case real
+      case imaginary
+
+      /// The part of a value to store: a number, an array or a list of numbers.
+      func ofElements(_ value: LuaValue) -> LuaValue {
+        if let (re, im) = value.complexValue { return .number(self == .real ? re : im) }
+        if value.numberValue != nil { return self == .real ? value : .number(0) }
+        if let list = value.arrayValue { return .array(list.map(ofElements)) }
+        return ofArray(value)
+      }
+
+      /// The part of an array or of a list of arrays. Anything else stays as it is.
+      func ofArrays(_ value: LuaValue) -> LuaValue {
+        guard let list = value.arrayValue else { return ofArray(value) }
+        return .array(list.map(ofArray))
+      }
+
+      private func ofArray(_ value: LuaValue) -> LuaValue {
+        guard var table = value.tableValue, let data = table["data"]?.arrayValue else {
+          return value
+        }
+        let imaginary = table.removeValue(forKey: "imag")?.arrayValue
+        table["dtype"] = .string(ArrayDType.float64.rawValue)
+        if self == .imaginary {
+          table["data"] = .array(imaginary ?? data.map { _ in .number(0) })
+        }
+        return .table(table)
+      }
+    }
+
+    /// Join two real arrays into a complex one, or two lists of arrays into one list.
+    private static func join(real: LuaValue, imaginary: LuaValue) -> LuaValue {
+      if let reals = real.arrayValue, let imaginaries = imaginary.arrayValue {
+        return .array(zip(reals, imaginaries).map(join))
+      }
+      guard var table = real.tableValue else { return real }
+      table["imag"] = imaginary.tableValue?["data"]
+      table["dtype"] = .string(ArrayDType.complex128.rawValue)
+      return .table(table)
+    }
+  }
+
+#endif  // LUASWIFT_ARRAYSWIFT

@@ -3,6 +3,9 @@
 //  LuaSwift
 //
 //  Created by Christian C. Berclaz on 2026-01-05.
+//  Copyright © 2026 Christian C. Berclaz. All rights reserved.
+//
+//  SPDX-License-Identifier: Apache-2.0
 //
 
 import XCTest

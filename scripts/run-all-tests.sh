@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+
 set -euo pipefail
 
 # LuaSwift Comprehensive Test Runner

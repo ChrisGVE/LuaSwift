@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: Apache-2.0
 -- Tests for compat.lua module
 -- These tests validate the Lua version compatibility layer
 

@@ -8,6 +8,8 @@
 //  Created by Christian C. Berclaz on 2026-05-29.
 //  Copyright © 2026 Christian C. Berclaz. All rights reserved.
 //
+//  SPDX-License-Identifier: Apache-2.0
+//
 
 #if LUASWIFT_ARRAYSWIFT
   import XCTest

@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
 # LuaSwift Test Configuration
 # Source this file to get test configuration variables
 #

@@ -1,4 +1,9 @@
 // swift-tools-version: 5.9
+//
+//  Copyright © 2025-2026 Christian C. Berclaz. All rights reserved.
+//
+//  SPDX-License-Identifier: Apache-2.0
+//
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription

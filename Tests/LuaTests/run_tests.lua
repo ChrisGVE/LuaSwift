@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: Apache-2.0
 -- LuaSwift Pure Lua Test Runner
 -- This module provides a simple test framework for testing Lua modules
 -- It can be run standalone or integrated with Swift tests

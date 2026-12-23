@@ -9,6 +9,8 @@
 //  Created by Claude on 2026-01-10.
 //  Copyright © 2026 Christian C. Berclaz. All rights reserved.
 //
+//  SPDX-License-Identifier: Apache-2.0
+//
 
 #if LUASWIFT_ARRAYSWIFT && LUASWIFT_NUMERICSWIFT
 import XCTest

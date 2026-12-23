@@ -5,6 +5,8 @@
 //  Created by Claude on 2026-01-08.
 //  Copyright © 2026 Christian C. Berclaz. All rights reserved.
 //
+//  SPDX-License-Identifier: Apache-2.0
+//
 
 import XCTest
 @testable import LuaSwift

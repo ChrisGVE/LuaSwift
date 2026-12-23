@@ -5,6 +5,8 @@
 //  Created by Christian C. Berclaz on 2026-01-01.
 //  Copyright © 2026 Christian C. Berclaz. All rights reserved.
 //
+//  SPDX-License-Identifier: Apache-2.0
+//
 
 #if LUASWIFT_ARRAYSWIFT
   import XCTest

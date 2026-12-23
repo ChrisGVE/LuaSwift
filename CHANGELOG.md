@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   seconds since 1970 or LuaDate objects, and gives LuaDate objects back. Operations
   that make no sense for dates raise an error.
 
+### Changed
+- **The license files are complete.** LuaSwift stays under Apache 2.0. `LICENSE` now
+  holds the official text word for word, and all our source files, tests and scripts
+  name the license. `NOTICE` includes the MIT license of the bundled Lua, which must
+  accompany applications that ship LuaSwift.
+
 ### Fixed
 - **NaN, infinity or a number out of range in an `int64` array raises an error.** It
   crashed the host process, which neither `pcall` nor the sandbox can prevent.

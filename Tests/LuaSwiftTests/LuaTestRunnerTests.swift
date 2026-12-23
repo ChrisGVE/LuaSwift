@@ -1,3 +1,12 @@
+//
+//  LuaTestRunnerTests.swift
+//  LuaSwiftTests
+//
+//  Copyright © 2026 Christian C. Berclaz. All rights reserved.
+//
+//  SPDX-License-Identifier: Apache-2.0
+//
+
 import XCTest
 @testable import LuaSwift
 

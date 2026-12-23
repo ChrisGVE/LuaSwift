@@ -443,9 +443,9 @@ See the [Sandboxing Guide](Sources/LuaSwift/Documentation.docc/Articles/Sandboxi
 
 Apache License 2.0. See [LICENSE](LICENSE) for details.
 
-Lua is MIT licensed. See https://www.lua.org/license.html
+[Lua](https://www.lua.org/license.html) is MIT licensed and bundled.
 
-[LuaDate](https://github.com/Tieske/date), by Jas Latrix and Thijs Schreijer, is MIT licensed and bundled unmodified. An application that ships LuaSwift, commercial or not, must include its copyright and license text, which is in [NOTICE](NOTICE).
+[LuaDate](https://github.com/Tieske/date), by Jas Latrix and Thijs Schreijer, is MIT licensed and bundled unmodified. An application that ships LuaSwift, commercial or not, must include the copyright and license texts of Lua and LuaDate, which are in [NOTICE](NOTICE).
 
 ## Acknowledgments
 

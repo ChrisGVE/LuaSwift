@@ -7,6 +7,10 @@
 //  Tests for sandbox security guarantees - verifying that sandboxed mode
 //  properly blocks access to dangerous functionality and prevents bypass attempts.
 //
+//  Copyright © 2026 Christian C. Berclaz. All rights reserved.
+//
+//  SPDX-License-Identifier: Apache-2.0
+//
 
 import XCTest
 @testable import LuaSwift

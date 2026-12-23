@@ -40,7 +40,6 @@
     local _logical_not  = _luaswift_array_logical_not
     local _argmax_array = _luaswift_array_argmax_array
     local _argmin_array = _luaswift_array_argmin_array
-    local _argsort_nd   = _luaswift_array_argsort_nd
     local _fft          = _luaswift_array_fft
     local _ifft         = _luaswift_array_ifft
     local _rfft         = _luaswift_array_rfft
@@ -62,19 +61,22 @@
     -- Helper: wrap raw table as array object
     local function W(raw) return np._wrap(raw) end
 
+    -- Helper: the raw table of an array; a number or a boolean stays as it is
+    local function D(v) return type(v) == "table" and v._data or v end
+
     -- Bool ops (namespace functions)
-    np.logical_and  = function(a, b) return W(_logical_and(a._data, b._data)) end
-    np.logical_or   = function(a, b) return W(_logical_or(a._data, b._data)) end
-    np.logical_xor  = function(a, b) return W(_logical_xor(a._data, b._data)) end
+    np.logical_and  = function(a, b) return W(_logical_and(D(a), D(b))) end
+    np.logical_or   = function(a, b) return W(_logical_or(D(a), D(b))) end
+    np.logical_xor  = function(a, b) return W(_logical_xor(D(a), D(b))) end
     np.logical_not  = function(a)    return W(_logical_not(a._data)) end
 
     -- Int64 reductions
     np.argmax_array = function(a) return W(_argmax_array(a._data)) end
     np.argmin_array = function(a) return W(_argmin_array(a._data)) end
-    -- Override argsort to return int64 NDArray (0-based flat indices)
-    np.argsort = function(a)
-        return W(_argsort_nd(a._data))
-    end
+
+    -- The names of NumPy for operations that exist under another one
+    np.negative = function(a) return -a end
+    np.angle = np.arg
 
     -- FFT namespace
     np.fft = {
@@ -114,11 +116,11 @@
             local orig_index = mt.__index
             mt.__index = function(self, key)
                 if key == "logical_and" then
-                    return function(_, b) return W(_logical_and(self._data, b._data)) end
+                    return function(_, b) return W(_logical_and(self._data, D(b))) end
                 elseif key == "logical_or" then
-                    return function(_, b) return W(_logical_or(self._data, b._data)) end
+                    return function(_, b) return W(_logical_or(self._data, D(b))) end
                 elseif key == "logical_xor" then
-                    return function(_, b) return W(_logical_xor(self._data, b._data)) end
+                    return function(_, b) return W(_logical_xor(self._data, D(b))) end
                 elseif key == "logical_not" then
                     return function(_) return W(_logical_not(self._data)) end
                 end
@@ -169,7 +171,6 @@
     _luaswift_array_logical_not  = nil
     _luaswift_array_argmax_array = nil
     _luaswift_array_argmin_array = nil
-    _luaswift_array_argsort_nd   = nil
     _luaswift_array_fft          = nil
     _luaswift_array_ifft         = nil
     _luaswift_array_rfft         = nil

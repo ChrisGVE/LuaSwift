@@ -24,7 +24,7 @@ N-dimensional arrays with broadcasting and element-wise operations.
 | [random.rand(shape)](#randomrand) | Random uniform [0, 1) |
 | [random.randn(shape)](#randomrandn) | Random normal distribution |
 | [random.randint(low, high, shape)](#randomrandint) | Random integers |
-| [complex(real, imag)](#complex) | Create complex array from real and imaginary parts |
+| [complex_array(real, imag)](#complex_array) | Create complex array from real and imaginary parts |
 | [shape()](#shape) | Get array dimensions |
 | [ndim()](#ndim) | Get number of dimensions |
 | [size()](#size) | Get total number of elements |
@@ -274,10 +274,10 @@ local r = array.random.randint(0, 10, {5, 5})  -- 5x5 random integers 0-9
 
 ---
 
-## complex
+## complex_array
 
 ```
-array.complex(real, imag) -> array
+array.complex_array(real, imag) -> array
 ```
 
 Create complex array from real and imaginary parts.
@@ -289,7 +289,7 @@ Create complex array from real and imaginary parts.
 ```lua
 local re = array.array({1, 2, 3})
 local im = array.array({4, 5, 6})
-local c = array.complex(re, im)
+local c = array.complex_array(re, im)
 ```
 
 ---
@@ -1126,7 +1126,7 @@ arr:real() -> array
 Extract real part of complex array.
 
 ```lua
-local c = array.complex(
+local c = array.complex_array(
   array.array({1, 2, 3}),
   array.array({4, 5, 6})
 )
@@ -1144,7 +1144,7 @@ arr:imag() -> array
 Extract imaginary part of complex array.
 
 ```lua
-local c = array.complex(
+local c = array.complex_array(
   array.array({1, 2, 3}),
   array.array({4, 5, 6})
 )
@@ -1165,7 +1165,7 @@ Element-wise phase angle of complex array (in radians).
 - `arr` - Complex array
 
 ```lua
-local c = array.complex(
+local c = array.complex_array(
   array.array({1, 0}),
   array.array({0, 1})
 )
@@ -1234,7 +1234,7 @@ local quot = a / b
 -- Create complex array
 local re = array.array({1, 2, 3})
 local im = array.array({4, 5, 6})
-local c = array.complex(re, im)
+local c = array.complex_array(re, im)
 
 -- Extract components
 local real_part = c:real()       -- {1, 2, 3}

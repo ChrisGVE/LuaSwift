@@ -3322,9 +3322,7 @@
 
       // If no axis specified, return total min
       if args.count < 2 || args[1] == .nil {
-        var result: Double = 0
-        vDSP_minvD(arrayData.data, 1, &result, vDSP_Length(arrayData.size))
-        return .number(result)
+        return .number(minimum(arrayData.data))
       }
 
       // Axis-wise reduction
@@ -3332,11 +3330,7 @@
         throw LuaError.callbackError("array.min: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
-        var result: Double = 0
-        vDSP_minvD(slice, 1, &result, vDSP_Length(slice.count))
-        return result
-      }
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: minimum)
     }
 
     private static func maxCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -3348,9 +3342,7 @@
 
       // If no axis specified, return total max
       if args.count < 2 || args[1] == .nil {
-        var result: Double = 0
-        vDSP_maxvD(arrayData.data, 1, &result, vDSP_Length(arrayData.size))
-        return .number(result)
+        return .number(maximum(arrayData.data))
       }
 
       // Axis-wise reduction
@@ -3358,11 +3350,7 @@
         throw LuaError.callbackError("array.max: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
-        var result: Double = 0
-        vDSP_maxvD(slice, 1, &result, vDSP_Length(slice.count))
-        return result
-      }
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: maximum)
     }
 
     private static func argminCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -3374,10 +3362,7 @@
 
       // If no axis specified, return flat index of min
       if args.count < 2 || args[1] == .nil {
-        var minVal: Double = 0
-        var minIdx: vDSP_Length = 0
-        vDSP_minviD(arrayData.data, 1, &minVal, &minIdx, vDSP_Length(arrayData.size))
-        return .number(Double(minIdx + 1))  // 1-based
+        return .number(Double(positionOfMinimum(arrayData.data)))
       }
 
       // Axis-wise argmin
@@ -3386,10 +3371,7 @@
       }
 
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
-        var minVal: Double = 0
-        var minIdx: vDSP_Length = 0
-        vDSP_minviD(slice, 1, &minVal, &minIdx, vDSP_Length(slice.count))
-        return Double(minIdx + 1)  // 1-based
+        Double(positionOfMinimum(slice))
       }
     }
 
@@ -3402,10 +3384,7 @@
 
       // If no axis specified, return flat index of max
       if args.count < 2 || args[1] == .nil {
-        var maxVal: Double = 0
-        var maxIdx: vDSP_Length = 0
-        vDSP_maxviD(arrayData.data, 1, &maxVal, &maxIdx, vDSP_Length(arrayData.size))
-        return .number(Double(maxIdx + 1))  // 1-based
+        return .number(Double(positionOfMaximum(arrayData.data)))
       }
 
       // Axis-wise argmax
@@ -3414,10 +3393,7 @@
       }
 
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { slice in
-        var maxVal: Double = 0
-        var maxIdx: vDSP_Length = 0
-        vDSP_maxviD(slice, 1, &maxVal, &maxIdx, vDSP_Length(slice.count))
-        return Double(maxIdx + 1)  // 1-based
+        Double(positionOfMaximum(slice))
       }
     }
 
@@ -3805,7 +3781,7 @@
 
       if axis == nil {
         // Sort flattened array
-        let sorted = arrayData.data.sorted()
+        let sorted = arrayData.data.sorted(by: isAscending)
         return createArrayTable(ArrayData(shape: [arrayData.size], data: sorted))
       } else {
         // Sort along axis
@@ -3842,7 +3818,7 @@
           }
 
           // Sort and write back
-          slice.sort()
+          slice.sort(by: isAscending)
           for axisPos in 0..<axisSize {
             let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
             result[flatIdx] = slice[axisPos]
@@ -3863,10 +3839,8 @@
 
       if axis == nil {
         // Argsort flattened array - return 1-based indices
-        let indices = arrayData.data.enumerated()
-          .sorted { $0.element < $1.element }
-          .map { Double($0.offset + 1) }  // 1-based
-        return createArrayTable(ArrayData(shape: [arrayData.size], data: indices))
+        let indices = ascendingOrder(arrayData.data).map { Int64($0 + 1) }
+        return createArrayTable(NDArray(shape: [arrayData.size], int64Data: indices))
       } else {
         // Argsort along axis
         return try argsortAlongAxis(arrayData, axis: axis!)
@@ -3880,7 +3854,7 @@
       }
 
       let axisSize = arrayData.shape[axisIndex]
-      var result = [Double](repeating: 0, count: arrayData.size)
+      var result = [Int64](repeating: 0, count: arrayData.size)
 
       var strides = [Int](repeating: 1, count: arrayData.ndim)
       for d in stride(from: arrayData.ndim - 2, through: 0, by: -1) {
@@ -3893,25 +3867,15 @@
 
       for outerIdx in 0..<outerCount {
         for innerIdx in 0..<innerSize {
-          // Collect slice with indices
-          var indexed = [(idx: Int, val: Double)](repeating: (0, 0), count: axisSize)
-          for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
-            indexed[axisPos] = (axisPos + 1, arrayData.data[flatIdx])  // 1-based index
-          }
-
-          // Sort by value
-          indexed.sort { $0.val < $1.val }
-
-          // Write sorted indices
-          for axisPos in 0..<axisSize {
-            let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
-            result[flatIdx] = Double(indexed[axisPos].idx)
+          let firstIdx = outerIdx * blockSize + innerIdx
+          let slice = (0..<axisSize).map { arrayData.data[firstIdx + $0 * innerSize] }
+          for (axisPos, position) in ascendingOrder(slice).enumerated() {
+            result[firstIdx + axisPos * innerSize] = Int64(position + 1)
           }
         }
       }
 
-      return createArrayTable(ArrayData(shape: arrayData.shape, data: result))
+      return createArrayTable(NDArray(shape: arrayData.shape, int64Data: result))
     }
 
     private static func searchsortedCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -3950,7 +3914,7 @@
 
       while lo < hi {
         let mid = (lo + hi) / 2
-        let cmp = left ? (arr[mid] < value) : (arr[mid] <= value)
+        let cmp = left ? isAscending(arr[mid], value) : !isAscending(value, arr[mid])
         if cmp {
           lo = mid + 1
         } else {
@@ -4032,21 +3996,14 @@
       let returnInverse = args.count > 2 ? args[2].boolValue ?? false : false
       let returnCounts = args.count > 3 ? args[3].boolValue ?? false : false
 
-      // Go through the elements in ascending order, so that equal ones follow each other.
-      // As in NumPy, NaN comes last and all NaN count as equal.
+      // Go through the elements in ascending order, so that equal ones follow each other
       let data = arrayData.data
-      let order = data.indices.sorted { first, second in
-        let (a, b) = (data[first], data[second])
-        if a < b { return true }
-        if a > b { return false }
-        return a.isNaN == b.isNaN ? first < second : b.isNaN
-      }
 
       var uniqueValues: [Double] = []
       var firstIndices: [Double] = []  // 1-based
       var counts: [Double] = []
       var inverse = [Double](repeating: 0, count: data.count)  // 1-based
-      for position in order {
+      for position in ascendingOrder(data) {
         let value = data[position]
         let isKnown = uniqueValues.last.map { $0 == value || ($0.isNaN && value.isNaN) } ?? false
         if !isKnown {
@@ -4094,15 +4051,6 @@
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: median)
     }
 
-    /// The middle value, or NaN if there are no values, as in NumPy.
-    private static func median(_ values: [Double]) -> Double {
-      guard !values.isEmpty else { return .nan }
-      let sorted = values.sorted()
-      let middle = sorted.count / 2
-      if sorted.count % 2 == 1 { return sorted[middle] }
-      return (sorted[middle - 1] + sorted[middle]) / 2.0
-    }
-
     private static func percentileCallback(_ args: [LuaValue]) throws -> LuaValue {
       guard args.count >= 2 else {
         throw LuaError.callbackError("array.percentile: requires array and percentile arguments")
@@ -4123,8 +4071,7 @@
 
       // If no axis specified, return global percentile
       if args.count < 3 || args[2] == .nil {
-        let sorted = arrayData.data.sorted()
-        return .number(computeQuantile(sorted, fraction: fraction))
+        return .number(quantile(arrayData.data, fraction: fraction))
       }
 
       // Axis-wise reduction
@@ -4133,7 +4080,7 @@
       }
 
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { values in
-        computeQuantile(values.sorted(), fraction: fraction)
+        quantile(values, fraction: fraction)
       }
     }
 
@@ -4154,8 +4101,7 @@
 
       // If no axis specified, return global quantile
       if args.count < 3 || args[2] == .nil {
-        let sorted = arrayData.data.sorted()
-        return .number(computeQuantile(sorted, fraction: q))
+        return .number(quantile(arrayData.data, fraction: q))
       }
 
       // Axis-wise reduction
@@ -4164,23 +4110,8 @@
       }
 
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { values in
-        computeQuantile(values.sorted(), fraction: q)
+        quantile(values, fraction: q)
       }
-    }
-
-    /// Helper function to compute quantile using linear interpolation
-    private static func computeQuantile(_ sorted: [Double], fraction: Double) -> Double {
-      let n = sorted.count
-      if n == 0 { return Double.nan }
-      if n == 1 { return sorted[0] }
-
-      // Use linear interpolation (NumPy default method)
-      let index = fraction * Double(n - 1)
-      let lower = Int(index)
-      let upper = min(lower + 1, n - 1)
-      let weight = index - Double(lower)
-
-      return sorted[lower] * (1 - weight) + sorted[upper] * weight
     }
 
     private static func histogramCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -4256,6 +4187,9 @@
 
       // Get optional minlength
       let minlength = try optionalInteger(args, at: 2, "array.bincount: minlength") ?? 0
+      guard minlength >= 0 else {
+        throw LuaError.callbackError("array.bincount: minlength must not be negative")
+      }
 
       let bins = try arrayData.data.map { val in
         guard let bin = Int(exactly: val), bin >= 0 else {
@@ -4287,13 +4221,13 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let range: ([Double]) -> Double = { values in
+        values.isEmpty ? 0 : maximum(values) - minimum(values)
+      }
 
       // If no axis specified, return global ptp
       if args.count < 2 || args[1] == .nil {
-        guard let minV = arrayData.data.min(), let maxV = arrayData.data.max() else {
-          return .number(0)
-        }
-        return .number(maxV - minV)
+        return .number(range(arrayData.data))
       }
 
       // Axis-wise reduction
@@ -4301,10 +4235,7 @@
         throw LuaError.callbackError("array.ptp: axis must be an integer")
       }
 
-      return try reduceAlongAxis(arrayData, axis: zeroBased(axis)) { values in
-        guard let minV = values.min(), let maxV = values.max() else { return 0 }
-        return maxV - minV
-      }
+      return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: range)
     }
 
     // MARK: - LinAlg Overlap Functions
@@ -5579,15 +5510,11 @@
         throw LuaError.callbackError("array.diff: axis out of bounds")
       }
 
-      guard arrayData.shape[axis0] > n else {
-        throw LuaError.callbackError("array.diff: axis size must be greater than n")
-      }
-
-      // Apply n differences iteratively
+      // Apply n differences iteratively, until nothing is left
       var currentData = arrayData.data
       var currentShape = arrayData.shape
 
-      for _ in 0..<n {
+      for _ in 0..<min(n, arrayData.shape[axis0]) {
         var newShape = currentShape
         newShape[axis0] -= 1
 

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrays can hold dates.** `array.array` with `{dtype = "date"}` takes ISO 8601 text,
   seconds since 1970 or LuaDate objects, and gives LuaDate objects back. Operations
   that make no sense for dates raise an error.
+- **`array.angle` and `array.negative`**, which the documentation already described (#45).
+  They are the names of NumPy for `array.arg` and `-a`.
+- **`logical_and`, `logical_or` and `logical_xor` accept a number or a boolean** in place
+  of an array (#48).
 
 ### Changed
 - **The license files are complete.** LuaSwift stays under Apache 2.0. `LICENSE` now
@@ -54,6 +58,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`logical_and`, `logical_or` and `logical_xor` broadcast as NumPy does (#40).** They
   combined two arrays of the same size element by element, whatever their shapes, so
   shapes that do not fit now raise an error.
+- **NaN no longer spoils the order of the array functions (#44).** `sort` and `argsort` left
+  the ordinary numbers beside a NaN unsorted, `median`, `percentile` and `quantile` picked
+  a wrong value, and `min`, `max`, `argmin`, `argmax` and `ptp` gave a result that depended
+  on the position of the NaN. As in NumPy, NaN now comes last when sorting and in
+  `searchsorted`, and the others return NaN, or its position.
+- **`array.argsort` honours its axis (#44).** It ignored it and sorted the flattened array.
+- **`array.diff` and `array.bincount` follow NumPy for unusual counts (#48).** `diff` returns
+  an empty array when no elements are left, instead of raising an error. A negative
+  `minlength` of `bincount` raises an error instead of being ignored.
+- **`docs/modules/array.md` names only functions that exist (#45).** It called
+  `complex_array` by the name `complex`.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**
   `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,
   `pad`, `where`, `diagonal`, `diag`, `reshape`, `flatten`, `squeeze`, `expand_dims`,

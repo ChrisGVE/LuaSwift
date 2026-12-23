@@ -49,7 +49,6 @@
       // Int64 array-returning reductions
       engine.registerFunction(name: "_luaswift_array_argmax_array", callback: acceptingDates(.numbers, argmaxArrayCallback))
       engine.registerFunction(name: "_luaswift_array_argmin_array", callback: acceptingDates(.numbers, argminArrayCallback))
-      engine.registerFunction(name: "_luaswift_array_argsort_nd", callback: acceptingDates(.numbers, argsortNDCallback))
 
       // FFT
       engine.registerFunction(name: "_luaswift_array_fft", callback: fftCallback)

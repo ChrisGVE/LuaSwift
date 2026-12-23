@@ -70,15 +70,21 @@
 
     /// The two operands of a bool operation, broadcast to a common shape.
     ///
-    /// ArraySwift combines bool arrays only if their sizes are equal.
+    /// ArraySwift combines bool arrays only if their sizes are equal. A number is an
+    /// array with one element.
     private static func boolOperands(_ args: [LuaValue], _ function: String) throws
       -> (NDArray, NDArray)
     {
       guard args.count >= 2 else {
         throw LuaError.callbackError("\(function): requires two arguments")
       }
-      let a = ensureBoolDtype(try extractNDArray(args[0]))
-      let b = ensureBoolDtype(try extractNDArray(args[1]))
+      func operand(_ value: LuaValue) throws -> NDArray {
+        if let number = value.numberValue { return NDArray(shape: [1], boolData: [number != 0]) }
+        if let flag = value.boolValue { return NDArray(shape: [1], boolData: [flag]) }
+        return ensureBoolDtype(try extractNDArray(value))
+      }
+      let a = try operand(args[0])
+      let b = try operand(args[1])
       guard a.shape != b.shape else { return (a, b) }
       let shape = try broadcastShapes(a.shape, b.shape)
       return (
@@ -117,12 +123,7 @@
         throw LuaError.callbackError("array.argmax_array: requires an argument")
       }
       let a = try extractNDArray(first)
-      // NDArray.argmaxArray() returns 0-based; convert to 1-based for Lua convention
-      let zeroBased = a.argmaxArray()
-      if let d = zeroBased.int64Data {
-        return ndArrayToLua(NDArray(shape: zeroBased.shape, int64Data: d.map { $0 + 1 }))
-      }
-      return ndArrayToLua(zeroBased)
+      return ndArrayToLua(NDArray(shape: [1], int64Data: [Int64(positionOfMaximum(a.real))]))
     }
 
     internal static let argminArrayCallback: ([LuaValue]) throws -> LuaValue = { args in
@@ -130,27 +131,7 @@
         throw LuaError.callbackError("array.argmin_array: requires an argument")
       }
       let a = try extractNDArray(first)
-      // NDArray.argminArray() returns 0-based; convert to 1-based for Lua convention
-      let zeroBased = a.argminArray()
-      if let d = zeroBased.int64Data {
-        return ndArrayToLua(NDArray(shape: zeroBased.shape, int64Data: d.map { $0 + 1 }))
-      }
-      return ndArrayToLua(zeroBased)
-    }
-
-    internal static let argsortNDCallback: ([LuaValue]) throws -> LuaValue = { args in
-      guard let first = args.first else {
-        throw LuaError.callbackError("array.argsort (nd): requires an argument")
-      }
-      let a = try extractNDArray(first)
-      // NDArray.argsort() returns 0-based int64 indices.
-      // Convert to 1-based to match Lua convention (consistent with the existing argsortCallback).
-      let zeroBased = a.argsort()
-      if let d = zeroBased.int64Data {
-        let oneBased = d.map { $0 + 1 }
-        return ndArrayToLua(NDArray(shape: zeroBased.shape, int64Data: oneBased))
-      }
-      return ndArrayToLua(zeroBased)
+      return ndArrayToLua(NDArray(shape: [1], int64Data: [Int64(positionOfMinimum(a.real))]))
     }
 
     // MARK: - FFT Callbacks

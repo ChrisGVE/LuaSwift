@@ -194,6 +194,9 @@ public struct SpatialModule: LuaSwiftModule {
             -- Store the module
             luaswift.spatial = spatial
 
+            -- Make available via require
+            package.loaded["luaswift.spatial"] = spatial
+
             -- Also update math.spatial if math table exists
             if math then
                 math.spatial = spatial

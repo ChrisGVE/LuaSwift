@@ -69,6 +69,50 @@ final class ModuleInstallTests: XCTestCase {
         XCTAssertEqual(encoded.stringValue, #"{"a":1}"#)
     }
 
+    // MARK: - require resolves every installed module
+
+    /// Every table of the `luaswift` namespace is also what
+    /// `require("luaswift.<name>")` returns, so a new module that forgets to
+    /// register itself fails here (#38).
+    func testEveryInstalledModuleResolvesThroughRequire() throws {
+        let engine = try LuaEngine()
+        try ModuleRegistry.install(in: engine)
+
+        let result = try engine.evaluate("""
+            local problems = {}
+            for name, module in pairs(luaswift) do
+                if type(module) == "table" then
+                    local ok, loaded = pcall(require, "luaswift." .. name)
+                    if not ok then
+                        problems[#problems + 1] = name .. ": not found"
+                    elseif loaded ~= module then
+                        problems[#problems + 1] = name .. ": another table"
+                    end
+                end
+            end
+            table.sort(problems)
+            return table.concat(problems, ", ")
+            """)
+        XCTAssertEqual(result.stringValue, "")
+    }
+
+    #if LUASWIFT_NUMERICSWIFT
+    func testRequiredNumericModulesAreComplete() throws {
+        let engine = try LuaEngine()
+        try ModuleRegistry.install(in: engine)
+
+        // Modules that fill their table in several steps: the last function of
+        // each must be reachable through `require` too.
+        let result = try engine.evaluate("""
+            return type(require("luaswift.distributions").mode) == "function"
+                and type(require("luaswift.series").puiseux) == "function"
+                and type(require("luaswift.optimize").curve_fit) == "function"
+                and require("luaswift.geo") == require("luaswift.geometry")
+            """)
+        XCTAssertEqual(result.boolValue, true)
+    }
+    #endif
+
     // MARK: - ModuleRegistry.install(in:) collects failures
 
     func testRegistryInstallCollectsFailuresAndContinues() throws {

@@ -563,6 +563,9 @@ public struct SeriesModule: LuaSwiftModule {
     -- Register in namespace
     luaswift.series = series
 
+    -- Make available via require
+    package.loaded["luaswift.series"] = series
+
     -- Also add to math namespace if extend_stdlib was called
     if math.series == nil then
         math.series = series

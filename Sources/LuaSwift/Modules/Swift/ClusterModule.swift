@@ -106,6 +106,9 @@ public struct ClusterModule: LuaSwiftModule {
             -- Store the module
             luaswift.cluster = cluster
 
+            -- Make available via require
+            package.loaded["luaswift.cluster"] = cluster
+
             -- Also update math.cluster if math table exists
             if math then
                 math.cluster = cluster

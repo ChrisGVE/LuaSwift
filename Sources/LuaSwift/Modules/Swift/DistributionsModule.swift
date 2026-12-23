@@ -77,6 +77,9 @@ public struct DistributionsModule: LuaSwiftModule {
             if not luaswift then luaswift = {} end
             if not luaswift.distributions then luaswift.distributions = {} end
 
+            -- Make available via require
+            package.loaded["luaswift.distributions"] = luaswift.distributions
+
             -- Ensure math.stats exists
             if not math.stats then math.stats = {} end
             """)

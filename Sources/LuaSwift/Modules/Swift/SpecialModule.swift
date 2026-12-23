@@ -455,6 +455,9 @@ public struct SpecialModule: LuaSwiftModule {
                 return _luaswift_special_czeta(s)
             end
 
+            -- Make available via require
+            package.loaded["luaswift.special"] = special
+
             -- Add to math.special namespace
             if math and math.special then
                 math.special.erf = special.erf

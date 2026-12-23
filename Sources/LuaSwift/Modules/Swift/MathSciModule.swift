@@ -256,6 +256,9 @@ public struct MathSciModule: LuaSwiftModule {
             -- Store reference to indicate module is loaded
             luaswift.mathsci.version = "1.0.0"
             luaswift.mathsci.loaded = true
+
+            -- Make available via require
+            package.loaded["luaswift.mathsci"] = luaswift.mathsci
             """)
     }
 

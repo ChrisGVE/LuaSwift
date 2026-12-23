@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hyperbolic functions, `log10`, `log2`, `csqrt` and `clog` raised an error for them
   and took only a table `{re = …, im = …}`. The same holds for `cgamma`, `clgamma`
   and `czeta` of `math.special`.
+- **`require("luaswift.<name>")` finds every installed module (#38).** It failed with
+  "module not found" for `optimize`, `integrate`, `distributions`, `interpolate`,
+  `cluster`, `spatial`, `special`, `regress`, `series`, `numtheory`, `eval` and
+  `mathsci`, although the documentation uses it for `optimize` and `eval`.
+  `require("luaswift.geo")` now gives the same module as `luaswift.geometry`.
 - **`array.array` honours its documented `dtype` option.** It was ignored, so every
   array was `float64`. An unknown name now raises an error.
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was

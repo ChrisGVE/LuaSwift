@@ -152,6 +152,9 @@ public struct OptimizeModule: LuaSwiftModule {
                 return result[1], result[2], result[3]
             end
 
+            -- Make available via require
+            package.loaded["luaswift.optimize"] = optimize
+
             -- Also update math.optimize if it exists
             if math then
                 if not math.optimize then math.optimize = {} end

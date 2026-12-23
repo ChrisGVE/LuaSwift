@@ -163,6 +163,9 @@ public struct IntegrateModule: LuaSwiftModule {
                 end
             end
 
+            -- Make available via require
+            package.loaded["luaswift.integrate"] = integrate
+
             -- Also update math.integrate if it exists
             if math then
                 if not math.integrate then math.integrate = {} end

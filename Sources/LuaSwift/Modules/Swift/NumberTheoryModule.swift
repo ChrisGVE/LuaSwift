@@ -288,6 +288,9 @@ public struct NumberTheoryModule: LuaSwiftModule {
     -- Register in luaswift namespace
     luaswift.numtheory = numtheory
 
+    -- Make available via require
+    package.loaded["luaswift.numtheory"] = numtheory
+
     -- Add to math namespace if math.numtheory doesn't exist
     if math and not math.numtheory then
         math.numtheory = numtheory

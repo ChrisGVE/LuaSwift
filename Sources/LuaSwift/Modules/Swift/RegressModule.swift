@@ -798,6 +798,9 @@ public struct RegressModule: LuaSwiftModule {
             -- Create alias
             luaswift.regress = regress
 
+            -- Make available via require
+            package.loaded["luaswift.regress"] = regress
+
             -- Clean up temporary globals
             _luaswift_regress_ols_fit = nil
             _luaswift_regress_glm_fit = nil

@@ -2132,6 +2132,9 @@ public struct MathExprModule: LuaSwiftModule {
     -- Store in luaswift namespace
     luaswift.eval = eval
 
+    -- Make available via require
+    package.loaded["luaswift.eval"] = eval
+
     -- Populate math.eval namespace (create if MathSciModule hasn't run yet)
     if math then
         if type(math.eval) ~= "table" then

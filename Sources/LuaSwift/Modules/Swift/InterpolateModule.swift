@@ -426,6 +426,9 @@ public struct InterpolateModule: LuaSwiftModule {
             -- Store the module
             luaswift.interpolate = interpolate
 
+            -- Make available via require
+            package.loaded["luaswift.interpolate"] = interpolate
+
             -- Also update math.interpolate
             if math then
                 if not math.interpolate then math.interpolate = {} end

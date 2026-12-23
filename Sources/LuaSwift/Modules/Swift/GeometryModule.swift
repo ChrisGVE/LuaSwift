@@ -3265,6 +3265,7 @@ public struct GeometryModule: LuaSwiftModule {
 
     -- Make available via require
     package.loaded["luaswift.geometry"] = geo
+    package.loaded["luaswift.geo"] = geo
     """
 }
 

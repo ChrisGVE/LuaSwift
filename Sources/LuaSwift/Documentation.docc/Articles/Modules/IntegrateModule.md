@@ -65,7 +65,6 @@ print(result)  -- ~1.0
 When the integrand returns a table `{re=..., im=...}`, `quad` integrates the real and imaginary parts separately and returns a complex result table as the first return value.
 
 ```lua
-local complex = require("math.complex")
 local function f(x)
     -- e^(ix) = cos(x) + i·sin(x)
     return {re = math.cos(x), im = math.sin(x)}

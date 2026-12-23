@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prevent. Where NumPy returns an empty array or NaN, the module now does too. An
   array that cannot fit into the memory of the machine is refused before it is
   allocated. An argument that must be an integer is no longer ignored if it is not one.
+  `unique` counts all NaN as one value and puts it last.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**
   `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,
   `pad`, `where`, `diagonal`, `diag`, `reshape`, `flatten`, `squeeze`, `expand_dims`,

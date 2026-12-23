@@ -36,7 +36,7 @@
 
         local function numbers(a)
             local out = {}
-            for i, x in ipairs(a:flatten():tolist()) do out[i] = string.format("%g", x) end
+            for i, x in ipairs(a:flatten():tolist()) do out[i] = x ~= x and "nan" or string.format("%g", x) end
             return table.concat(out, " ")
         end
         -- "2x2: 1 2 3 4", for a complex array "2x2: 1 2 3 4 | 5 6 7 8"
@@ -245,6 +245,12 @@
       }
       check("np.dot(np.zeros({2, 0}), np.zeros({0, 2}))", "2x2: 0 0 0 0")
       check("np.dot(np.zeros({2, 0}), none)", "2: 0 0")
+    }
+
+    func testUniqueCountsAllNaNAsOneValue() {
+      check("{np.unique(np.array({nan, 2, 1, nan, 2}), true, true, true)}",
+        "3: 1 2 nan; 3: 3 2 1; 5: 3 2 1 3 2; 3: 1 2 2")
+      check("np.unique(none)", "0: ")
     }
 
     func testSignalsMustNotBeEmpty() throws {

@@ -4025,51 +4025,43 @@
       let returnInverse = args.count > 2 ? args[2].boolValue ?? false : false
       let returnCounts = args.count > 3 ? args[3].boolValue ?? false : false
 
-      // Get unique values while tracking first indices
-      var seen: [Double: (index: Int, count: Int)] = [:]
+      // Go through the elements in ascending order, so that equal ones follow each other.
+      // As in NumPy, NaN comes last and all NaN count as equal.
+      let data = arrayData.data
+      let order = data.indices.sorted { first, second in
+        let (a, b) = (data[first], data[second])
+        if a < b { return true }
+        if a > b { return false }
+        return a.isNaN == b.isNaN ? first < second : b.isNaN
+      }
+
       var uniqueValues: [Double] = []
-
-      for (i, val) in arrayData.data.enumerated() {
-        if let existing = seen[val] {
-          seen[val] = (existing.index, existing.count + 1)
-        } else {
-          seen[val] = (i + 1, 1)  // 1-based index
-          uniqueValues.append(val)
+      var firstIndices: [Double] = []  // 1-based
+      var counts: [Double] = []
+      var inverse = [Double](repeating: 0, count: data.count)  // 1-based
+      for position in order {
+        let value = data[position]
+        let isKnown = uniqueValues.last.map { $0 == value || ($0.isNaN && value.isNaN) } ?? false
+        if !isKnown {
+          uniqueValues.append(value)
+          firstIndices.append(Double(position + 1))
+          counts.append(0)
         }
+        counts[counts.count - 1] += 1
+        inverse[position] = Double(uniqueValues.count)
       }
 
-      // Sort unique values
-      uniqueValues.sort()
-
-      let uniqueArray = createArrayTable(ArrayData(shape: [uniqueValues.count], data: uniqueValues))
-
-      if !returnIndex && !returnInverse && !returnCounts {
-        return uniqueArray
+      func list(_ numbers: [Double]) -> LuaValue {
+        createArrayTable(ArrayData(shape: [numbers.count], data: numbers))
       }
 
-      var results: [LuaValue] = [uniqueArray]
-
-      if returnIndex {
-        // First occurrence indices (1-based)
-        let indices = uniqueValues.map { Double(seen[$0]!.index) }
-        results.append(createArrayTable(ArrayData(shape: [indices.count], data: indices)))
-      }
-
+      guard returnIndex || returnInverse || returnCounts else { return list(uniqueValues) }
+      var results: [LuaValue] = [list(uniqueValues)]
+      if returnIndex { results.append(list(firstIndices)) }
       if returnInverse {
-        // For each original element, index into unique array (1-based)
-        var valueToUniqueIdx: [Double: Int] = [:]
-        for (i, v) in uniqueValues.enumerated() {
-          valueToUniqueIdx[v] = i + 1  // 1-based
-        }
-        let inverse = arrayData.data.map { Double(valueToUniqueIdx[$0]!) }
         results.append(createArrayTable(ArrayData(shape: arrayData.shape, data: inverse)))
       }
-
-      if returnCounts {
-        let counts = uniqueValues.map { Double(seen[$0]!.count) }
-        results.append(createArrayTable(ArrayData(shape: [counts.count], data: counts)))
-      }
-
+      if returnCounts { results.append(list(counts)) }
       return .array(results)
     }
 

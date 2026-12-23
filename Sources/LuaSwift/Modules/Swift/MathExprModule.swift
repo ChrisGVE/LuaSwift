@@ -1490,6 +1490,9 @@ public struct MathExprModule: LuaSwiftModule {
                 if left_vars[var_name] and right_vars[var_name] then
                     return false  -- x * x is not linear
                 end
+                if ast.op == "/" and right_vars[var_name] then
+                    return false  -- neither is 1 / x
+                end
                 return is_linear_in(ast.left, var_name) and is_linear_in(ast.right, var_name)
             elseif ast.op == "^" then
                 -- x^2 is not linear, but x^1 is, and 2^x is not linear in x for solving

@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NaN, infinity or a very large number where a module expects an integer no longer
   crashes the host process (#40).** `LuaValue.intValue` trapped for them. It now
   returns nil, as it does for numbers with a fraction.
+- **`math.eval.solve_equation` solves equations that divide by the unknown**, such as
+  `1/x = 2`. It took them for linear and raised an error.
 - **`array.array` honours its documented `dtype` option.** It was ignored, so every
   array was `float64`. An unknown name now raises an error.
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was

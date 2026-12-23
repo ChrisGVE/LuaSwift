@@ -656,6 +656,17 @@ final class MathExprModuleTests: XCTestCase {
 
     // MARK: - Solve Tests
 
+    func testSolveEquationDividingByUnknown() throws {
+        // Division by the unknown is not linear: the numerical solver handles it.
+        for (equation, solution) in [("1/x = 2", 0.5), ("6/(x + 1) = 2", 2.0), ("x/4 = 3", 12.0)] {
+            let result = try engine.evaluate("""
+                local r = math.eval.solve_equation("\(equation)")
+                return r.warning and r.warning or r.x
+                """)
+            XCTAssertEqual(result.numberValue ?? .nan, solution, accuracy: 1e-8, equation)
+        }
+    }
+
     func testSolveWithoutSteps() throws {
         let result = try engine.evaluate("""
             local mathexpr = require("luaswift.mathexpr")

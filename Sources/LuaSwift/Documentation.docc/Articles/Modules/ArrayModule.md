@@ -173,6 +173,14 @@ local a = np.random.randn({1000})   -- 1000 samples from N(0,1)
 local b = np.random.randn({10, 10}) -- 10x10 random matrix
 ```
 
+#### random.randint(low, high, shape)
+
+Creates an `int64` array of random integers from `low` to `high - 1`.
+
+```lua
+local r = np.random.randint(0, 10, {5, 5})  -- 5x5 random integers 0-9
+```
+
 ### Complex Array Creation
 
 #### complex_array(real, imag)
@@ -270,7 +278,7 @@ Returns the complex conjugate. For a real array, returns a copy.
 local zc = np.conj(z)  -- or z:conj()
 ```
 
-#### np.arg(a)  /  a:arg()
+#### np.arg(a)  /  a:arg()  /  np.angle(a)
 
 Returns the argument (phase angle) of each element, in radians.
 
@@ -413,7 +421,7 @@ Arrays support standard operators with broadcasting. All operators work element-
 | `*` | Element-wise multiplication |
 | `/` | Element-wise division |
 | `^` | Element-wise power |
-| `-` (unary) | Negation |
+| `-` (unary), `np.negative(a)` | Negation |
 
 ```lua
 local a = np.array({1, 2, 3})

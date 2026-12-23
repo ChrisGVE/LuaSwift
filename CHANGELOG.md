@@ -68,8 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an empty array when no elements are left, instead of raising an error. A negative
   `minlength` of `bincount` raises an error instead of being ignored.
 - **`docs/modules/array.md` calls `complex_array` by its name (#45)**, not `complex`.
-- **`array.arg` of a real NaN is NaN.** It was π.
-- **Array functions take time proportional to the size of an `int64` or `bool` array.** Most
+- **`array.arg` of a real NaN is NaN, and of -0.0 it is π, as in NumPy.** They were π and 0.
+- **Array functions are faster for `int64` and `bool` arrays.** Most
   of them converted the whole array for every element they read, so the time grew with
   the square of the size.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**

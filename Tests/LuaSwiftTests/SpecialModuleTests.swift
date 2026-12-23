@@ -992,6 +992,17 @@ struct SpecialModuleTests {
         #expect(abs(im - (-0.154949828)) < 1e-6)
     }
 
+    @Test("Complex functions accept numbers of luaswift.complex", arguments: ["cgamma", "clgamma", "czeta"])
+    func testComplexObjectInput(name: String) throws {
+        let engine = try createEngine()
+        let result = try engine.evaluate("""
+            local a = math.special.\(name)(luaswift.complex.new(1, 2))
+            local b = math.special.\(name)({re = 1, im = 2})
+            return a.re == b.re and a.im == b.im
+            """)
+        #expect(result.boolValue == true)
+    }
+
     @Test("cgamma satisfies Gamma(z+1) = z*Gamma(z)")
     func testCgammaRecurrence() throws {
         let engine = try createEngine()

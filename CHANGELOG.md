@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   crashed the host process, which neither `pcall` nor the sandbox can prevent.
 - **`mathx.log` accepts a base, as `math.log` does (#39).** `mathx.log(8, 2)` ignored
   the 2 and returned the natural logarithm. The base may also be complex.
+- **All complex functions of `mathx` accept the numbers of `luaswift.complex`.** The
+  hyperbolic functions, `log10`, `log2`, `csqrt` and `clog` raised an error for them
+  and took only a table `{re = …, im = …}`. The same holds for `cgamma`, `clgamma`
+  and `czeta` of `math.special`.
 - **`array.array` honours its documented `dtype` option.** It was ignored, so every
   array was `float64`. An unknown name now raises an error.
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was

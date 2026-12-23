@@ -237,6 +237,22 @@
       XCTAssertEqual(t["base_im"]?.numberValue ?? .nan, 0.0, accuracy: 1e-12)
     }
 
+    func testMathXAcceptsComplexObjectsEverywhere() throws {
+      // A number of luaswift.complex and the table {re, im} give the same result.
+      let names = [
+        "sin", "cos", "tan", "exp", "log", "sqrt", "sinh", "cosh", "tanh", "asinh", "acosh",
+        "atanh", "log10", "log2", "csqrt", "clog",
+      ]
+      for name in names {
+        let result = try engine.evaluate("""
+          local a = luaswift.mathx.\(name)(luaswift.complex.new(1, 2))
+          local b = luaswift.mathx.\(name)({re = 1, im = 2})
+          return a.re == b.re and a.im == b.im
+        """)
+        XCTAssertEqual(result.boolValue, true, name)
+      }
+    }
+
     func testMathXSqrtComplexDispatch() throws {
       // sqrt(-1 + 0i) = 0 + 1i
       let result = try engine.evaluate("""

@@ -1149,13 +1149,8 @@ public struct MathXModule: LuaSwiftModule {
         guard let arg = args.first else {
             throw LuaError.callbackError("\(name) requires an argument")
         }
-        // Native complex case (luaswift.complex objects have __luaswift_type="complex")
-        if let (a, b) = arg.complexValue {
-            let (re, im) = complexFn(a, b)
-            // Always return a complex table when input was complex
-            return ComplexHelper.toLua(re, im)
-        }
-        // Raw complex table {re=..., im=...}
+        // A number of luaswift.complex, or a raw table {re=..., im=...}. The result
+        // is always a complex table when the input was complex.
         if ComplexHelper.isComplex(arg) {
             guard let (a, b) = ComplexHelper.toComplex(arg) else {
                 throw LuaError.callbackError("\(name): invalid complex argument")
@@ -1223,7 +1218,7 @@ public struct MathXModule: LuaSwiftModule {
                 },
                 complexFn: { re, im in divideByLog(ofBase: (b, 0), complexLog(re, im)) })
         }
-        guard let complexBase = base.complexValue ?? ComplexHelper.toComplex(base) else {
+        guard let complexBase = ComplexHelper.toComplex(base) else {
             throw LuaError.callbackError("log requires a number or complex as base")
         }
         // A complex base makes the result complex for a real first argument too.

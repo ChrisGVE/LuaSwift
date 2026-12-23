@@ -39,12 +39,13 @@ public enum ComplexHelper {
 
     /// Check if a Lua value represents a complex number.
     ///
-    /// A value is considered complex if it's a table with both `re` and `im` keys
-    /// containing numeric values.
+    /// A value is considered complex if it was made by `luaswift.complex`, or if it's
+    /// a table with both `re` and `im` keys containing numeric values.
     ///
     /// - Parameter value: The Lua value to check
-    /// - Returns: `true` if the value is a complex number table
+    /// - Returns: `true` if the value is a complex number
     public static func isComplex(_ value: LuaValue) -> Bool {
+        if value.complexValue != nil { return true }
         guard let table = value.tableValue else { return false }
         return table["re"]?.numberValue != nil && table["im"]?.numberValue != nil
     }
@@ -53,7 +54,8 @@ public enum ComplexHelper {
 
     /// Extract complex number components from a Lua value.
     ///
-    /// This function handles both complex tables and real scalars:
+    /// This function handles complex numbers, complex tables and real scalars:
+    /// - Complex number of `luaswift.complex` returns its parts
     /// - Complex table `{re=a, im=b}` returns `(a, b)`
     /// - Real scalar `x` returns `(x, 0)`
     /// - Invalid input returns `nil`
@@ -61,7 +63,8 @@ public enum ComplexHelper {
     /// - Parameter value: The Lua value to extract from
     /// - Returns: A tuple of (real, imaginary) parts, or nil if invalid
     public static func toComplex(_ value: LuaValue) -> (re: Double, im: Double)? {
-        // Try complex table first
+        if let parts = value.complexValue { return parts }
+        // Try complex table next
         if let table = value.tableValue,
            let re = table["re"]?.numberValue,
            let im = table["im"]?.numberValue {

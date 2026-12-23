@@ -16,6 +16,13 @@ final class ComplexHelperTests: XCTestCase {
 
     // MARK: - isComplex Tests
 
+    func testNativeComplexIsRecognised() {
+        let value = LuaValue.complex(re: 3, im: 4)
+        XCTAssertTrue(ComplexHelper.isComplex(value))
+        XCTAssertEqual(ComplexHelper.toComplex(value)?.re, 3)
+        XCTAssertEqual(ComplexHelper.toComplex(value)?.im, 4)
+    }
+
     func testIsComplexWithComplexTable() {
         let value = LuaValue.table(["re": .number(3.0), "im": .number(4.0)])
         XCTAssertTrue(ComplexHelper.isComplex(value))

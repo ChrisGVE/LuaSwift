@@ -261,7 +261,7 @@ local r = array.random.randn({3, 3})  -- 3x3 random normal
 array.random.randint(low, high, shape) -> array
 ```
 
-Create array with random integers in range [low, high).
+Create an `int64` array with random integers in range [low, high).
 
 **Parameters:**
 - `low` - Minimum value (inclusive)

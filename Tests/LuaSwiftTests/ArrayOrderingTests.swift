@@ -8,7 +8,7 @@
 //  SPDX-License-Identifier: Apache-2.0
 //
 //  Context: NaN in the functions of ArrayModule that sort, search or select
-//  (issue #44), the documented names `angle` and `negative` (issue #45), and
+//  (issue #44), documented functions that did not exist (issue #45), and
 //  counts and operands for which the module differed from NumPy (issue #48).
 //  The expected results are those of NumPy, with positions counted from 1.
 //
@@ -131,6 +131,34 @@
       check("np.negative(np.array({1, -2, 3}))", "3: -1 2 -3")
       check(
         "np.angle(np.complex_array(np.array({1, 0}), np.array({0, 1}))) / math.pi", "2: 0 0.5")
+    }
+
+    func testAngleOfRealNumbers() {
+      check("np.angle(np.array({1, -1, nan, 0})) / math.pi", "4: 0 1 nan 0")
+    }
+
+    func testRandomIntegers() throws {
+      try engine.run("r = np.random.randint(-2, 3, {20, 50})")
+      check("np.unique(r)", "5: -2 -1 0 1 2")
+      check("np.random.randint(4, 5, {2, 2})", "2x2: 4 4 4 4")
+      check("np.random.randint(0, 9, {0})", "0: ")
+      XCTAssertEqual(try engine.evaluate("return r:dtype()").stringValue, "int64")
+      try checkError("np.random.randint(3, 3, {2})", "greater than low")
+      try checkError("np.random.randint(0, 1.5, {2})", "requires integers")
+      try checkError("np.random.randint(0, 2, {-1})", "negative size")
+      try checkError("np.random.randint(0, 2)", "shape")
+    }
+
+    // MARK: - Speed
+
+    /// Each element read used to convert the whole array, so the time grew with the square of
+    /// the size. A regression shows as a test that runs very long.
+    func testLargeIntegerAndBooleanArrays() {
+      check("np.sum(np.logical_and(np.ones({20000}, 'bool'), 1))", "20000")
+      check("np.max(np.cumsum(np.ones({20000}, 'int64')))", "20000")
+      check("np.sum(np.ones({200, 100}, 'int64') + np.ones({100}, 'int64'))", "40000")
+      check("np.concatenate({np.ones({20000}, 'int64'), np.ones({1}, 'int64')}):size()", "20001")
+      check("np.max(np.argsort(np.ones({20000, 1}, 'int64'), 1))", "20000")
     }
 
     // MARK: - Differences from NumPy (issue #48)

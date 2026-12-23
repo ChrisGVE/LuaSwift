@@ -45,6 +45,7 @@
       engine.registerFunction(name: "_luaswift_array_linspace", callback: linspaceCallback)
       engine.registerFunction(name: "_luaswift_array_rand", callback: randCallback)
       engine.registerFunction(name: "_luaswift_array_randn", callback: randnCallback)
+      engine.registerFunction(name: "_luaswift_array_randint", callback: randintCallback)
       engine.registerFunction(name: "_luaswift_array_full", callback: fullCallback)
 
       // Register complex array creation functions
@@ -223,6 +224,7 @@
         local _linspace = _luaswift_array_linspace
         local _rand = _luaswift_array_rand
         local _randn = _luaswift_array_randn
+        local _randint = _luaswift_array_randint
         local _full = _luaswift_array_full
         local _shape = _luaswift_array_shape
         local _ndim = _luaswift_array_ndim
@@ -538,6 +540,9 @@
             end,
             randn = function(shape)
                 return luaswift.array._wrap(_randn(shape))
+            end,
+            randint = function(low, high, shape)
+                return luaswift.array._wrap(_randint(low, high, shape))
             end,
         }
 
@@ -1167,6 +1172,7 @@
         _luaswift_array_linspace = nil
         _luaswift_array_rand = nil
         _luaswift_array_randn = nil
+        _luaswift_array_randint = nil
         _luaswift_array_full = nil
         _luaswift_array_shape = nil
         _luaswift_array_ndim = nil
@@ -1501,6 +1507,7 @@
     // internal: shared with ArrayModule+Phase2Callbacks
     /// Broadcast an array to a new shape
     static func broadcastTo(_ arrayData: ArrayData, shape: [Int]) -> ArrayData {
+      let elements = arrayData.data
       let newSize = shape.reduce(1, *)
       var newData = [Double](repeating: 0, count: newSize)
 
@@ -1526,7 +1533,7 @@
           }
         }
 
-        newData[i] = arrayData.data[inputIndex]
+        newData[i] = elements[inputIndex]
       }
 
       return ArrayData(shape: shape, data: newData)
@@ -1624,7 +1631,9 @@
       }
 
       let magArray = try extractArrayData(args[0])
+      let magnitudes = magArray.real
       let phaseArray = try extractArrayData(args[1])
+      let phases = phaseArray.real
 
       guard magArray.shape == phaseArray.shape else {
         throw LuaError.callbackError(
@@ -1639,8 +1648,8 @@
 
       // Convert polar to rectangular: z = r * (cos(θ) + i*sin(θ))
       for i in 0..<size {
-        let r = magArray.real[i]
-        let theta = phaseArray.real[i]
+        let r = magnitudes[i]
+        let theta = phases[i]
         real[i] = r * cos(theta)
         imag[i] = r * sin(theta)
       }
@@ -1783,6 +1792,22 @@
       }
 
       return createArrayTable(ArrayData(shape: shape, data: data))
+    }
+
+    private static func randintCallback(_ args: [LuaValue]) throws -> LuaValue {
+      guard args.count >= 3, let low = args[0].intValue, let high = args[1].intValue else {
+        throw LuaError.callbackError(
+          "array.random.randint: requires integers low and high, and a shape")
+      }
+      guard low < high else {
+        throw LuaError.callbackError("array.random.randint: high must be greater than low")
+      }
+
+      let shape = try shape(from: args[2], "array.random.randint")
+      let size = shape.reduce(1, *)
+      try trackArrayAllocation(count: size)
+      let data = (0..<size).map { _ in Int64.random(in: Int64(low)..<Int64(high)) }
+      return createArrayTable(NDArray(shape: shape, int64Data: data))
     }
 
     private static func randnCallback(_ args: [LuaValue]) throws -> LuaValue {
@@ -1985,6 +2010,7 @@
       }
 
       let arrayData = try extractArrayData(arg)
+      let elements = arrayData.data
 
       // Default: reverse all axes
       var axes: [Int] = Array((0..<arrayData.ndim).reversed())
@@ -2024,7 +2050,7 @@
           newFlatIdx += newIndices[d] * newStrides[d]
         }
 
-        newData[newFlatIdx] = arrayData.data[i]
+        newData[newFlatIdx] = elements[i]
       }
 
       return createArrayTable(ArrayData(shape: newShape, data: newData))
@@ -2337,6 +2363,7 @@
       if isScalar1 {
         var scalar = args[0].numberValue!
         let arrayData = try extractArrayData(args[1])
+        let elements = arrayData.data
         var result = [Double](repeating: 0, count: arrayData.size)
         let n = vDSP_Length(arrayData.size)
 
@@ -2355,7 +2382,7 @@
           vDSP_svdivD(&scalar, arrayData.data, 1, &result, 1, n)
         default:
           for i in 0..<arrayData.size {
-            result[i] = op(scalar, arrayData.data[i])
+            result[i] = op(scalar, elements[i])
           }
         }
         return createArrayTable(ArrayData(shape: arrayData.shape, data: result))
@@ -2363,6 +2390,7 @@
 
       if isScalar2 {
         let arrayData = try extractArrayData(args[0])
+        let elements = arrayData.data
         var scalar = args[1].numberValue!
         var result = [Double](repeating: 0, count: arrayData.size)
         let n = vDSP_Length(arrayData.size)
@@ -2380,7 +2408,7 @@
           vDSP_vsdivD(arrayData.data, 1, &scalar, &result, 1, n)
         default:
           for i in 0..<arrayData.size {
-            result[i] = op(arrayData.data[i], scalar)
+            result[i] = op(elements[i], scalar)
           }
         }
         return createArrayTable(ArrayData(shape: arrayData.shape, data: result))
@@ -2392,7 +2420,9 @@
 
       let resultShape = try broadcastShapes(arr1.shape, arr2.shape)
       let broadcast1 = broadcastTo(arr1, shape: resultShape)
+      let broadcast1Elements = broadcast1.data
       let broadcast2 = broadcastTo(arr2, shape: resultShape)
+      let broadcast2Elements = broadcast2.data
 
       let size = resultShape.reduce(1, *)
       var result = [Double](repeating: 0, count: size)
@@ -2412,7 +2442,7 @@
         vDSP_vdivD(broadcast2.data, 1, broadcast1.data, 1, &result, 1, n)
       default:
         for i in 0..<size {
-          result[i] = op(broadcast1.data[i], broadcast2.data[i])
+          result[i] = op(broadcast1Elements[i], broadcast2Elements[i])
         }
       }
 
@@ -2457,6 +2487,7 @@
       }
 
       let arrayData = try extractArrayData(arg)
+      let realPart = arrayData.real
       var result = [Double](repeating: 0, count: arrayData.size)
 
       if arrayData.isComplex {
@@ -2473,9 +2504,9 @@
           }
         }
       } else {
-        // Real numbers: phase is 0 for positive, π for negative
+        // Real numbers: phase is 0 for positive, π for negative, NaN for NaN
         for i in 0..<arrayData.size {
-          result[i] = arrayData.real[i] >= 0 ? 0 : Double.pi
+          result[i] = atan2(0, realPart[i])
         }
       }
 
@@ -2488,6 +2519,7 @@
       }
 
       let arrayData = try extractArrayData(arg)
+      let realPart = arrayData.real
 
       if arrayData.isComplex {
         // Complex sqrt: sqrt(a+bi) = sqrt((|z|+a)/2) + i*sign(b)*sqrt((|z|-a)/2)
@@ -2497,7 +2529,7 @@
         let imagPart = arrayData.imag ?? [Double](repeating: 0, count: n)
 
         for i in 0..<n {
-          let a = arrayData.real[i]
+          let a = realPart[i]
           let b = imagPart[i]
           let mag = sqrt(a * a + b * b)  // |z|
           realResult[i] = sqrt((mag + a) / 2)
@@ -2523,6 +2555,7 @@
       }
 
       let arrayData = try extractArrayData(arg)
+      let realPart = arrayData.real
 
       if arrayData.isComplex {
         // Already complex - use the standard complex sqrt
@@ -2532,7 +2565,7 @@
         let imagPart = arrayData.imag ?? [Double](repeating: 0, count: n)
 
         for i in 0..<n {
-          let a = arrayData.real[i]
+          let a = realPart[i]
           let b = imagPart[i]
           let mag = sqrt(a * a + b * b)
           realResult[i] = sqrt((mag + a) / 2)
@@ -2553,7 +2586,7 @@
           var imagResult = [Double](repeating: 0, count: n)
 
           for i in 0..<n {
-            let val = arrayData.real[i]
+            let val = realPart[i]
             if val >= 0 {
               realResult[i] = sqrt(val)
               imagResult[i] = 0
@@ -2582,6 +2615,7 @@
       }
 
       let arrayData = try extractArrayData(arg)
+      let realPart = arrayData.real
 
       if arrayData.isComplex {
         // Already complex - use the standard complex log
@@ -2620,7 +2654,7 @@
           var imagResult = [Double](repeating: 0, count: n)
 
           for i in 0..<n {
-            let val = arrayData.real[i]
+            let val = realPart[i]
             if val > 0 {
               realResult[i] = Darwin.log(val)
               imagResult[i] = 0
@@ -3431,6 +3465,7 @@
     private static func reduceAlongAxis(
       _ arrayData: ArrayData, axis: Int, reduction: ([Double]) -> Double
     ) throws -> LuaValue {
+      let elements = arrayData.data
       guard axis >= 0 && axis < arrayData.ndim else {
         throw LuaError.callbackError("array: axis out of bounds")
       }
@@ -3468,7 +3503,7 @@
           for d in 0..<arrayData.ndim {
             flatIdx += fullIndices[d] * strides[d]
           }
-          slice[j] = arrayData.data[flatIdx]
+          slice[j] = elements[flatIdx]
         }
 
         result[i] = reduction(slice)
@@ -3550,19 +3585,21 @@
       if isScalar1 {
         let scalar = args[0].numberValue!
         let arrayData = try extractArrayData(args[1])
+        let elements = arrayData.data
         var result = [Double](repeating: 0, count: arrayData.size)
         for i in 0..<arrayData.size {
-          result[i] = op(scalar, arrayData.data[i])
+          result[i] = op(scalar, elements[i])
         }
         return createArrayTable(ArrayData(shape: arrayData.shape, data: result))
       }
 
       if isScalar2 {
         let arrayData = try extractArrayData(args[0])
+        let elements = arrayData.data
         let scalar = args[1].numberValue!
         var result = [Double](repeating: 0, count: arrayData.size)
         for i in 0..<arrayData.size {
-          result[i] = op(arrayData.data[i], scalar)
+          result[i] = op(elements[i], scalar)
         }
         return createArrayTable(ArrayData(shape: arrayData.shape, data: result))
       }
@@ -3573,11 +3610,13 @@
 
       let resultShape = try broadcastShapes(arr1.shape, arr2.shape)
       let broadcast1 = broadcastTo(arr1, shape: resultShape)
+      let broadcast1Elements = broadcast1.data
       let broadcast2 = broadcastTo(arr2, shape: resultShape)
+      let broadcast2Elements = broadcast2.data
 
       var result = [Double](repeating: 0, count: resultShape.reduce(1, *))
       for i in 0..<result.count {
-        result[i] = op(broadcast1.data[i], broadcast2.data[i])
+        result[i] = op(broadcast1Elements[i], broadcast2Elements[i])
       }
 
       return createArrayTable(ArrayData(shape: resultShape, data: result))
@@ -3618,12 +3657,15 @@
       let resultShape = try broadcastShapes(shape1, yData.shape)
 
       let condBroadcast = broadcastTo(condData, shape: resultShape)
+      let condBroadcastElements = condBroadcast.data
       let xBroadcast = broadcastTo(xData, shape: resultShape)
+      let xBroadcastElements = xBroadcast.data
       let yBroadcast = broadcastTo(yData, shape: resultShape)
+      let yBroadcastElements = yBroadcast.data
 
       var result = [Double](repeating: 0, count: resultShape.reduce(1, *))
       for i in 0..<result.count {
-        result[i] = condBroadcast.data[i] != 0 ? xBroadcast.data[i] : yBroadcast.data[i]
+        result[i] = condBroadcastElements[i] != 0 ? xBroadcastElements[i] : yBroadcastElements[i]
       }
 
       return createArrayTable(ArrayData(shape: resultShape, data: result))
@@ -3687,6 +3729,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
       let axis = try optionalInteger(args, at: 1, "array.cumsum: axis")
 
       if axis == nil {
@@ -3694,7 +3737,7 @@
         var result = [Double](repeating: 0, count: arrayData.size)
         var cumsum = 0.0
         for i in 0..<arrayData.size {
-          cumsum += arrayData.data[i]
+          cumsum += elements[i]
           result[i] = cumsum
         }
         return createArrayTable(ArrayData(shape: [arrayData.size], data: result))
@@ -3712,6 +3755,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
       let axis = try optionalInteger(args, at: 1, "array.cumprod: axis")
 
       if axis == nil {
@@ -3719,7 +3763,7 @@
         var result = [Double](repeating: 0, count: arrayData.size)
         var cumprod = 1.0
         for i in 0..<arrayData.size {
-          cumprod *= arrayData.data[i]
+          cumprod *= elements[i]
           result[i] = cumprod
         }
         return createArrayTable(ArrayData(shape: [arrayData.size], data: result))
@@ -3735,6 +3779,7 @@
     private static func cumulativeAlongAxis(
       _ arrayData: ArrayData, axis: Int, initialValue: Double, op: (Double, Double) -> Double
     ) throws -> LuaValue {
+      let elements = arrayData.data
       let axisIndex = zeroBased(axis)
       guard axisIndex >= 0 && axisIndex < arrayData.ndim else {
         throw LuaError.callbackError("array.cum*: axis out of range")
@@ -3760,7 +3805,7 @@
 
           for axisPos in 0..<axisSize {
             let flatIdx = outerIdx * blockSize + axisPos * innerSize + innerIdx
-            cumVal = op(cumVal, arrayData.data[flatIdx])
+            cumVal = op(cumVal, elements[flatIdx])
             result[flatIdx] = cumVal
           }
         }
@@ -3848,6 +3893,7 @@
     }
 
     private static func argsortAlongAxis(_ arrayData: ArrayData, axis: Int) throws -> LuaValue {
+      let elements = arrayData.data
       let axisIndex = zeroBased(axis)
       guard axisIndex >= 0 && axisIndex < arrayData.ndim else {
         throw LuaError.callbackError("array.argsort: axis out of range")
@@ -3868,7 +3914,7 @@
       for outerIdx in 0..<outerCount {
         for innerIdx in 0..<innerSize {
           let firstIdx = outerIdx * blockSize + innerIdx
-          let slice = (0..<axisSize).map { arrayData.data[firstIdx + $0 * innerSize] }
+          let slice = (0..<axisSize).map { elements[firstIdx + $0 * innerSize] }
           for (axisPos, position) in ascendingOrder(slice).enumerated() {
             result[firstIdx + axisPos * innerSize] = Int64(position + 1)
           }
@@ -3899,10 +3945,11 @@
       }
 
       let values = try extractArrayData(args[1])
+      let searched = values.data
       var result = [Double](repeating: 0, count: values.size)
 
       for i in 0..<values.size {
-        result[i] = Double(binarySearch(sortedArray, value: values.data[i], left: leftSide))
+        result[i] = Double(binarySearch(sortedArray, value: searched[i], left: leftSide))
       }
 
       return createArrayTable(ArrayData(shape: values.shape, data: result))
@@ -3930,11 +3977,12 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       // Find all non-zero indices
       var indices: [[Int]] = []
       for i in 0..<arrayData.size {
-        if arrayData.data[i] != 0 {
+        if elements[i] != 0 {
           // Convert flat index to multi-dimensional index (1-based)
           var idx = i
           var multiIdx = [Int](repeating: 0, count: arrayData.ndim)
@@ -3961,12 +4009,13 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       // For each dimension, collect indices where non-zero
       var dimIndices = [[Double]](repeating: [], count: arrayData.ndim)
 
       for i in 0..<arrayData.size {
-        if arrayData.data[i] != 0 {
+        if elements[i] != 0 {
           var idx = i
           for d in stride(from: arrayData.ndim - 1, through: 0, by: -1) {
             dimIndices[d].append(Double((idx % arrayData.shape[d]) + 1))  // 1-based
@@ -4246,6 +4295,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       guard arrayData.ndim == 2 else {
         throw LuaError.callbackError("array.trace: input must be 2D")
@@ -4261,7 +4311,7 @@
         let row = i
         let col = i &+ offset  // wraps to a negative column for a huge offset
         if col >= 0 && col < cols && row >= 0 && row < rows {
-          trace += arrayData.data[row * cols + col]
+          trace += elements[row * cols + col]
         }
       }
 
@@ -4285,12 +4335,13 @@
 
     /// The elements of a diagonal, none if the offset lies outside of the matrix.
     private static func diagonal(of matrix: ArrayData, offset: Int) -> ArrayData {
+      let matrixElements = matrix.data
       let rows = matrix.shape[0]
       let cols = matrix.shape[1]
       let firstRow = offset < 0 ? 0 - max(offset, -rows) : 0
       let firstCol = offset > 0 ? min(offset, cols) : 0
       let count = min(rows - firstRow, cols - firstCol)
-      let elements = (0..<count).map { matrix.data[(firstRow + $0) * cols + firstCol + $0] }
+      let elements = (0..<count).map { matrixElements[(firstRow + $0) * cols + firstCol + $0] }
       return ArrayData(shape: [count], data: elements)
     }
 
@@ -4300,6 +4351,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
       let k = try optionalInteger(args, at: 1, "array.diag: k") ?? 0
 
       if arrayData.ndim == 1 {
@@ -4313,7 +4365,7 @@
         for i in 0..<arrayData.size {
           let row = k >= 0 ? i : i - k
           let col = k >= 0 ? i + k : i
-          result[row * n + col] = arrayData.data[i]
+          result[row * n + col] = elements[i]
         }
 
         return createArrayTable(ArrayData(shape: [n, n], data: result))
@@ -4330,7 +4382,9 @@
       }
 
       let arr1 = try extractArrayData(args[0])
+      let arr1Elements = arr1.data
       let arr2 = try extractArrayData(args[1])
+      let arr2Elements = arr2.data
 
       guard arr1.ndim == 1 && arr2.ndim == 1 else {
         throw LuaError.callbackError("array.outer: both inputs must be 1D")
@@ -4342,7 +4396,7 @@
 
       for i in 0..<m {
         for j in 0..<n {
-          result[i * n + j] = arr1.data[i] * arr2.data[j]
+          result[i * n + j] = arr1Elements[i] * arr2Elements[j]
         }
       }
 
@@ -4619,6 +4673,7 @@
       var axisOffset = 0
       for arr in arrays {
         // For each element in this array
+        let elements = arr.data
         for i in 0..<arr.size {
           // Calculate multi-dim index in source array
           var remaining = i
@@ -4637,7 +4692,7 @@
             dstFlatIdx += dstIndices[d] * resultStrides[d]
           }
 
-          resultData[dstFlatIdx] = arr.data[i]
+          resultData[dstFlatIdx] = elements[i]
         }
 
         axisOffset += arr.shape[axis0]
@@ -4699,6 +4754,7 @@
 
       // Copy data
       for (arrIdx, arr) in arrays.enumerated() {
+        let elements = arr.data
         for i in 0..<arr.size {
           // Calculate source indices
           var remaining = i
@@ -4717,7 +4773,7 @@
             dstFlatIdx += dstIndices[d] * resultStrides[d]
           }
 
-          resultData[dstFlatIdx] = arr.data[i]
+          resultData[dstFlatIdx] = elements[i]
         }
       }
 
@@ -4730,6 +4786,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
       let axis = try optionalInteger(args, at: 2, "array.split: axis") ?? 1
       let axis0 = zeroBased(axis)
 
@@ -4790,7 +4847,7 @@
           srcIndices[axis0] += prevIdx
 
           let srcFlatIdx = arrayData.flatIndex(srcIndices)
-          subData[i] = arrayData.data[srcFlatIdx]
+          subData[i] = elements[srcFlatIdx]
         }
 
         resultArrays.append(createArrayTable(ArrayData(shape: subShape, data: subData)))
@@ -4809,6 +4866,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       var reps = try integers(args[1], "array.tile: reps")
       guard !reps.isEmpty else {
@@ -4861,7 +4919,7 @@
         }
         // Adjust srcIdx for original array data (accounting for any prepended dimensions)
         let adjustedIdx = srcIdx % arrayData.size
-        resultData[i] = arrayData.data[adjustedIdx]
+        resultData[i] = elements[adjustedIdx]
       }
 
       return createArrayTable(ArrayData(shape: resultShape, data: resultData))
@@ -4874,6 +4932,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       guard let repeats = args[1].intValue, repeats > 0 else {
         throw LuaError.callbackError("array.rep: repeats must be a positive integer")
@@ -4923,7 +4982,7 @@
             for d in 0..<arrayData.ndim {
               dstIdx += dstCoords[d] * dstStrides[d]
             }
-            resultData[dstIdx] = arrayData.data[srcIdx]
+            resultData[dstIdx] = elements[srcIdx]
           }
         }
 
@@ -4949,6 +5008,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       // If no axis specified, reverse all elements (flatten)
       if args.count < 2 || args[1] == .nil {
@@ -4988,7 +5048,7 @@
           srcIdx += coords[d] * strides[d]
         }
 
-        resultData[i] = arrayData.data[srcIdx]
+        resultData[i] = elements[srcIdx]
       }
 
       return createArrayTable(ArrayData(shape: arrayData.shape, data: resultData))
@@ -5001,6 +5061,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       guard let shift = args[1].intValue else {
         throw LuaError.callbackError("array.roll: shift must be an integer")
@@ -5014,7 +5075,7 @@
         let normalizedShift = ((shift % n) + n) % n  // Handle negative shifts
         for i in 0..<n {
           let newIdx = (i + normalizedShift) % n
-          resultData[newIdx] = arrayData.data[i]
+          resultData[newIdx] = elements[i]
         }
         return createArrayTable(ArrayData(shape: arrayData.shape, data: resultData))
       }
@@ -5055,7 +5116,7 @@
           dstIdx += newCoords[d] * strides[d]
         }
 
-        resultData[dstIdx] = arrayData.data[i]
+        resultData[dstIdx] = elements[i]
       }
 
       return createArrayTable(ArrayData(shape: arrayData.shape, data: resultData))
@@ -5068,6 +5129,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       let (padBefore, padAfter) = try padWidths(args[1], ndim: arrayData.ndim)
 
@@ -5119,7 +5181,7 @@
             dstIdx += (srcCoords[d] + padBefore[d]) * dstStrides[d]
           }
 
-          resultData[dstIdx] = arrayData.data[srcIdx]
+          resultData[dstIdx] = elements[srcIdx]
         }
       } else if mode == "edge" {
         // Edge padding: extend edge values
@@ -5138,7 +5200,7 @@
             srcIdx += srcCoord * srcStrides[d]
           }
 
-          resultData[dstIdx] = arrayData.data[srcIdx]
+          resultData[dstIdx] = elements[srcIdx]
         }
       } else if mode == "wrap" {
         // Wrap padding: circular wrap
@@ -5158,7 +5220,7 @@
             srcIdx += srcCoord * srcStrides[d]
           }
 
-          resultData[dstIdx] = arrayData.data[srcIdx]
+          resultData[dstIdx] = elements[srcIdx]
         }
       } else if mode == "reflect" {
         // Reflect padding
@@ -5187,7 +5249,7 @@
             srcIdx += srcCoord * srcStrides[d]
           }
 
-          resultData[dstIdx] = arrayData.data[srcIdx]
+          resultData[dstIdx] = elements[srcIdx]
         }
       }
 
@@ -5233,6 +5295,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       let indices = try integers(args[1], "array.insert: indices").map(zeroBased)
 
@@ -5324,7 +5387,7 @@
             dstFlatIdx += dstCoords[d] * dstStrides[d]
           }
 
-          resultData[dstFlatIdx] = arrayData.data[srcIdx]
+          resultData[dstFlatIdx] = elements[srcIdx]
         }
 
         // Insert the values at the specified positions
@@ -5394,6 +5457,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       let indices = try integers(args[1], "array.delete: indices").map(zeroBased)
 
@@ -5464,7 +5528,7 @@
             dstFlatIdx += dstCoords[d] * dstStrides[d]
           }
 
-          resultData[dstFlatIdx] = arrayData.data[srcIdx]
+          resultData[dstFlatIdx] = elements[srcIdx]
         }
 
         return createArrayTable(ArrayData(shape: resultShape, data: resultData))
@@ -5714,6 +5778,7 @@
       }
 
       let arrayData = try extractArrayData(args[0])
+      let elements = arrayData.data
 
       // Get spacing (default 1.0)
       let spacing: Double
@@ -5760,17 +5825,17 @@
           } else if i == 0 {
             // Forward difference at left boundary
             let nextIdx = flatIdx + axisStride
-            resultData[flatIdx] = (arrayData.data[nextIdx] - arrayData.data[flatIdx]) / spacing
+            resultData[flatIdx] = (elements[nextIdx] - elements[flatIdx]) / spacing
           } else if i == axisSize - 1 {
             // Backward difference at right boundary
             let prevIdx = flatIdx - axisStride
-            resultData[flatIdx] = (arrayData.data[flatIdx] - arrayData.data[prevIdx]) / spacing
+            resultData[flatIdx] = (elements[flatIdx] - elements[prevIdx]) / spacing
           } else {
             // Central difference in interior
             let prevIdx = flatIdx - axisStride
             let nextIdx = flatIdx + axisStride
             resultData[flatIdx] =
-              (arrayData.data[nextIdx] - arrayData.data[prevIdx]) / (2 * spacing)
+              (elements[nextIdx] - elements[prevIdx]) / (2 * spacing)
           }
         }
 

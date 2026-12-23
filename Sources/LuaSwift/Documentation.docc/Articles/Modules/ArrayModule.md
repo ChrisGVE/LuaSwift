@@ -709,9 +709,9 @@ local a = np.array({3, 1, 4, 1, 5, 9})
 print(np.sort(a):tolist())   -- {1, 1, 3, 4, 5, 9}
 ```
 
-#### np.argsort(a)
+#### np.argsort(a, axis?)
 
-Returns an `int64` array of 1-based indices that would sort `a`.
+Returns an `int64` array of 1-based indices that would sort `a`, along the given axis or flattened.
 
 ```lua
 local idx = np.argsort(a)   -- int64 NDArray

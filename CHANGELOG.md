@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cluster`, `spatial`, `special`, `regress`, `series`, `numtheory`, `eval` and
   `mathsci`, although the documentation uses it for `optimize` and `eval`.
   `require("luaswift.geo")` now gives the same module as `luaswift.geometry`.
+- **NaN, infinity or a very large number where a module expects an integer no longer
+  crashes the host process (#40).** `LuaValue.intValue` trapped for them. It now
+  returns nil, as it does for numbers with a fraction.
 - **`array.array` honours its documented `dtype` option.** It was ignored, so every
   array was `float64`. An unknown name now raises an error.
 - **`math.optimize.least_squares` returns the Jacobian (#28).** The `jac` field was

@@ -39,6 +39,11 @@ final class LuaValueTests: XCTestCase {
     func testIntValueWithFractionalNumber() {
         // Fractional numbers should return nil
         XCTAssertNil(LuaValue.number(1.5).intValue)
+        // Int(_:) would trap for these, and scripts can pass them.
+        for value in [Double.nan, .infinity, -.infinity, 1e300, 0x1p63] {
+            XCTAssertNil(LuaValue.number(value).intValue, "\(value)")
+        }
+        XCTAssertEqual(LuaValue.number(-0x1p63).intValue, Int.min)
         XCTAssertNil(LuaValue.number(-2.7).intValue)
         XCTAssertNil(LuaValue.number(0.001).intValue)
         XCTAssertNil(LuaValue.number(42.5).intValue)

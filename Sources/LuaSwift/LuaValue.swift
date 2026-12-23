@@ -218,6 +218,7 @@ public enum LuaValue: Equatable, Sendable {
     /// Returns `nil` if:
     /// - The value is not a number
     /// - The number has a fractional component (e.g., 1.5)
+    /// - The number is NaN, infinite, or outside the range of `Int`
     ///
     /// ```swift
     /// LuaValue.number(42.0).intValue  // 42
@@ -226,9 +227,9 @@ public enum LuaValue: Equatable, Sendable {
     /// ```
     public var intValue: Int? {
         guard case .number(let value) = self else { return nil }
-        // Return nil if the number has a fractional component
-        guard value.truncatingRemainder(dividingBy: 1) == 0 else { return nil }
-        return Int(value)
+        // Int(value) would trap for NaN, infinity and numbers out of range, and a
+        // script can pass any of them.
+        return Int(exactly: value)
     }
 
     /// Returns the complex value if this is a complex number, nil otherwise.

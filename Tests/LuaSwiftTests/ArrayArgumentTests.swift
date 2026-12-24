@@ -356,7 +356,10 @@
       check(
         "np.insert(a, 1, np.complex_array(np.array({9}), np.array({7})))",
         "5: 9 1 2 3 4 | 7 0 0 0 0")
-      check("np.insert(a, 1, require('luaswift.complex').new(9, 7))", "5: 9 1 2 3 4 | 7 0 0 0 0")
+      // `luaswift.complex` is part of the build with NumericSwift
+      #if LUASWIFT_NUMERICSWIFT
+        check("np.insert(a, 1, require('luaswift.complex').new(9, 7))", "5: 9 1 2 3 4 | 7 0 0 0 0")
+      #endif
     }
 
     // MARK: - Joining and splitting 1-D arrays

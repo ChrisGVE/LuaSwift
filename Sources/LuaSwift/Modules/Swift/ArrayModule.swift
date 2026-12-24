@@ -197,6 +197,7 @@
       engine.registerFunction(name: "_luaswift_array_repeat", callback: acceptingDates(.dates, movingElements(repeatCallback)))
       engine.registerFunction(name: "_luaswift_array_flip", callback: acceptingDates(.dates, movingElements(flipCallback)))
       engine.registerFunction(name: "_luaswift_array_roll", callback: acceptingDates(.dates, movingElements(rollCallback)))
+      engine.registerFunction(name: "_luaswift_array_slice", callback: acceptingDates(.dates, movingElements(sliceCallback)))
       engine.registerFunction(name: "_luaswift_array_pad", callback: movingElements(values: [3], padCallback))
       engine.registerFunction(name: "_luaswift_array_insert", callback: acceptingDates(.dates, movingElements(values: [2], insertCallback)))
       engine.registerFunction(name: "_luaswift_array_delete", callback: acceptingDates(.dates, movingElements(deleteCallback)))
@@ -328,6 +329,7 @@
         local _repeat = _luaswift_array_repeat
         local _flip = _luaswift_array_flip
         local _roll = _luaswift_array_roll
+        local _slice = _luaswift_array_slice
         local _pad = _luaswift_array_pad
         local _insert = _luaswift_array_insert
         local _delete = _luaswift_array_delete
@@ -445,27 +447,7 @@
                         return luaswift.array._wrap(result)
                     end,
                     slice = function(_, start, stop, step)
-                        local shape = _shape(self._data)
-                        if #shape ~= 1 then
-                            error("array:slice is only supported for 1-D arrays")
-                        end
-                        local len = shape[1]
-                        step = step or 1
-                        if step == 0 then error("array:slice: step cannot be zero") end
-                        if start == nil then start = step > 0 and 1 or len end
-                        if stop == nil then stop = step > 0 and len or 1 end
-                        if start < 0 then start = len + start + 1 end
-                        if stop < 0 then stop = len + stop + 1 end
-                        if start < 1 then start = 1 end
-                        if stop < 1 then stop = 1 end
-                        if stop > len then stop = len end
-                        local items = {}
-                        for idx = start, stop, step do
-                            if idx >= 1 and idx <= len then
-                                items[#items + 1] = self:get(idx)
-                            end
-                        end
-                        return luaswift.array.array(items)
+                        return luaswift.array._wrap(_slice(self._data, start, stop, step))
                     end,
                 }
                 return methods[key]
@@ -1239,6 +1221,7 @@
         _luaswift_array_repeat = nil
         _luaswift_array_flip = nil
         _luaswift_array_roll = nil
+        _luaswift_array_slice = nil
         _luaswift_array_pad = nil
         _luaswift_array_insert = nil
         _luaswift_array_delete = nil
@@ -4999,6 +4982,22 @@
         }
         return createArrayTable(ArrayData(shape: [resultData.count], data: resultData))
       }
+    }
+
+    /// `a:slice(start, stop, step)`: both ends included, a negative one counts from the end.
+    private static func sliceCallback(_ args: [LuaValue]) throws -> LuaValue {
+      guard let array = args.first else {
+        throw LuaError.callbackError("array:slice: requires array argument")
+      }
+
+      let arrayData = try extractArrayData(array)
+      guard arrayData.ndim == 1 else {
+        throw LuaError.callbackError("array:slice is only supported for 1-D arrays")
+      }
+
+      let elements = arrayData.data
+      let data = try slicePositions(args, count: elements.count).map { elements[$0 - 1] }
+      return createArrayTable(ArrayData(shape: [data.count], data: data))
     }
 
     /// flip: Reverse the order of elements along the given axis

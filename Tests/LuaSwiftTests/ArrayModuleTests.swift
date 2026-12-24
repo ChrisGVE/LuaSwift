@@ -2963,6 +2963,103 @@
           """))
     }
 
+    /// The positions must be those of a plain loop over the array, for every kind of
+    /// start, stop and step.
+    func testArraySliceSelectsThePositionsOfALoop() throws {
+      let result = try engine.evaluate(
+        """
+        local np = luaswift.array
+
+        local function expected(len, start, stop, step)
+            step = step or 1
+            if start == nil then start = step > 0 and 1 or len end
+            if stop == nil then stop = step > 0 and len or 1 end
+            if start < 0 then start = len + start + 1 end
+            if stop < 0 then stop = len + stop + 1 end
+            start = math.max(start, 1)
+            stop = math.min(math.max(stop, 1), len)
+            local items = {}
+            for i = start, stop, step do
+                if i >= 1 and i <= len then items[#items + 1] = i * 10 end
+            end
+            return table.concat(items, " ")
+        end
+
+        local bounds = {false, -9, -5, -2, -1, 0, 1, 3, 5, 6, 8, 9}
+        local stops = {false, -9, -5, -2, 0, 1, 2.5, 3.5, 5, 9, math.huge, -math.huge}
+        local steps = {false, 1, 2, 3, 7, -1, -2, -3, -7}
+        local count = 0
+        for len, a in pairs({[0] = np.zeros({0}), [1] = np.array({10}), [5] = np.array({10, 20, 30, 40, 50})}) do
+            for _, i in ipairs(bounds) do
+                for _, j in ipairs(stops) do
+                    for _, k in ipairs(steps) do
+                        local start, stop, step = i or nil, j or nil, k or nil
+                        local items = a:slice(start, stop, step):tolist()
+                        for n, x in ipairs(items) do items[n] = string.format("%d", x) end
+                        local actual = table.concat(items, " ")
+                        local wanted = expected(len, start, stop, step):gsub("%.0", "")
+                        if actual ~= wanted then
+                            return string.format("%d elements, slice(%s, %s, %s): '%s', not '%s'",
+                                len, tostring(start), tostring(stop), tostring(step), actual, wanted)
+                        end
+                        count = count + 1
+                    end
+                end
+            end
+        end
+        return count
+        """)
+      XCTAssertEqual(result.numberValue, 3 * 12 * 12 * 9, result.stringValue ?? "")
+    }
+
+    /// It called `get`, which converts the whole array, once per element (issue #49).
+    func testArraySliceOfALargeArrayIsFast() throws {
+      let result = try engine.evaluate(
+        """
+        local a = luaswift.array.ones({20000})
+        local started = os.clock()
+        a:get(1)
+        local one = os.clock() - started
+        started = os.clock()
+        local size = a:slice(1, 20000):size()
+        return {size = size, ratio = (os.clock() - started) / math.max(one, 0.001)}
+        """)
+      XCTAssertEqual(result.tableValue?["size"]?.numberValue, 20000)
+      // The old loop needed the time of 20,000 calls of `get`
+      XCTAssertLessThan(try XCTUnwrap(result.tableValue?["ratio"]?.numberValue), 500)
+    }
+
+    func testArraySliceKeepsTheImaginaryPart() throws {
+      let result = try engine.evaluate(
+        """
+        local np = luaswift.array
+        local c = np.complex_array(np.array({1, 2, 3}), np.array({4, 5, 6})):slice(3, 1, -2)
+        return {c:real():get(1), c:real():get(2), c:imag():get(1), c:imag():get(2)}
+        """)
+      XCTAssertEqual(result.arrayValue?.compactMap { $0.numberValue }, [3, 1, 6, 4])
+    }
+
+    /// None of these may trap, which would end the host process.
+    func testArraySliceWithExtremeArguments() throws {
+      let result = try engine.evaluate(
+        """
+        local a = luaswift.array.array({10, 20, 30})
+        local far = 2^62
+        local out = {}
+        for i, s in ipairs({
+            a:slice(1, 3, far), a:slice(3, 1, -far), a:slice(far, 1, -1), a:slice(-far, far),
+            a:slice(far, -far, -far), a:slice(far, far)
+        }) do out[i] = table.concat(s:tolist(), " "):gsub("%.0", "") end
+        for _, arguments in ipairs({{0/0}, {1.5}, {1, 0/0}, {1, 3, 0/0}, {1, 3, 0.5}, {1e300}, {"x"}}) do
+            local ok = pcall(function() return a:slice(arguments[1], arguments[2], arguments[3]) end)
+            out[#out + 1] = tostring(ok)
+        end
+        return table.concat(out, "|")
+        """)
+      XCTAssertEqual(
+        result.stringValue, "10|30|30 20 10|10 20 30|||" + [String](repeating: "false", count: 7).joined(separator: "|"))
+    }
+
   }
 
   // MARK: - Test DataServer for Array Integration

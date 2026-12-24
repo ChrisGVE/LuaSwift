@@ -123,6 +123,47 @@
     static func zeroBased(_ index: Int) -> Int {
       index == .min ? .min : index - 1
     }
+
+    /// The positions, from 1, that `a:slice(start, stop, step)` selects.
+    ///
+    /// - Parameters:
+    ///   - args: The array, then the start, stop and step, each of which may be nil. The stop
+    ///     is only a limit, so it may be a fraction or infinite.
+    ///   - count: The number of elements of the array.
+    static func slicePositions(_ args: [LuaValue], count: Int) throws -> StrideThrough<Int> {
+      let nothing = stride(from: 1, through: 0, by: 1)
+
+      let step = try optionalInteger(args, at: 3, "array:slice: step") ?? 1
+      guard step != 0 else {
+        throw LuaError.callbackError("array:slice: step cannot be zero")
+      }
+
+      var start = try optionalInteger(args, at: 1, "array:slice: start") ?? (step > 0 ? 1 : count)
+      if start < 0 { start += count + 1 }
+      start = max(start, 1)
+
+      var limit = step > 0 ? Double(count) : 1
+      if args.count > 2, args[2] != .nil {
+        guard let number = args[2].numberValue, !number.isNaN else {
+          throw LuaError.callbackError("array:slice: stop must be a number")
+        }
+        limit = number < 0 ? number + Double(count) + 1 : number
+        limit = min(max(limit, 1), Double(count))
+      }
+      let stop = Int(limit.rounded(step > 0 ? .down : .up))
+
+      if start > count {
+        // Backwards from beyond the end: the first position that lies within the array
+        guard step < 0 else { return nothing }
+        let remainder = UInt(start - count) % step.magnitude
+        let gap = remainder == 0 ? 0 : step.magnitude - remainder
+        guard gap < UInt(count) else { return nothing }
+        start = count - Int(gap)
+      }
+
+      // A longer step also selects only the start, but adding it could overflow
+      return stride(from: start, through: stop, by: min(max(step, -count), count))
+    }
   }
 
   // MARK: - Complex arrays in callbacks that move elements

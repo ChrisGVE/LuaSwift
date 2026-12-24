@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Array functions are faster for `int64` and `bool` arrays.** Most
   of them converted the whole array for every element they read, so the time grew with
   the square of the size.
+- **`a:slice()` copies its range once (#49).** It converted the whole array for every
+  element of the slice, so the time grew with the square of the size. It also keeps the
+  imaginary part of a complex array now, and an empty slice of dates stays a date array.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**
   `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,
   `pad`, `where`, `diagonal`, `diag`, `reshape`, `flatten`, `squeeze`, `expand_dims`,

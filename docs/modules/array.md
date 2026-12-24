@@ -31,6 +31,7 @@ N-dimensional arrays with broadcasting and element-wise operations.
 | [dtype()](#dtype) | Get data type |
 | [get(...)](#get) | Get element at indices |
 | [set(..., value)](#set) | Set element at indices |
+| [slice(start, stop, step?)](#slice) | Part of a 1-D array |
 | [reshape(new_shape)](#reshape) | Change shape without copying data |
 | [flatten()](#flatten) | Flatten to 1D |
 | [squeeze()](#squeeze) | Remove size-1 dimensions |
@@ -388,6 +389,29 @@ Set element at specified indices (1-based).
 local b = array.array({{1, 2, 3}, {4, 5, 6}})
 b:set(1, 2, 10)
 print(b:get(1, 2))  -- 10
+```
+
+---
+
+## slice
+
+```
+arr:slice(start?, stop?, step?) -> array
+```
+
+Copy a part of a 1-D array. Another number of dimensions raises an error.
+
+**Parameters:**
+- `start` (optional) - First position (1-based). A negative one counts from the end. Default: the first element, or the last one if `step` is negative
+- `stop` (optional) - Last position, which is included. A negative one counts from the end. Default: the last element, or the first one if `step` is negative
+- `step` (optional) - Distance between the positions (default: 1). A negative one goes backwards; 0 raises an error
+
+```lua
+local a = array.array({10, 20, 30, 40, 50})
+local b = a:slice(2, 4)         -- {20, 30, 40}
+local c = a:slice(-2)           -- {40, 50}
+local d = a:slice(nil, nil, 2)  -- {10, 30, 50}
+local e = a:slice(5, 1, -2)     -- {50, 30, 10}
 ```
 
 ---

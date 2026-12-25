@@ -353,11 +353,16 @@ local a = array.array({1, 2, 3})
 print(a:dtype())  -- "float64"
 ```
 
-Functions that only move, select or store elements keep the dtype: reshaping and transposing, `slice`, `set`, `maskset`, `sort`, `unique`, `min` and `max` along an axis, `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`, `pad`, `where`, `diag`, `diagonal` and the set operations. The rules are those of NumPy, with two exceptions:
+Functions that only move, select or store elements keep the dtype: reshaping and transposing, `slice`, `set`, `maskset`, `sort`, `unique`, `min` and `max` along an axis, `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`, `pad`, `where`, `diag`, `diagonal` and the set operations. As in NumPy:
 
-- Arrays of different dtypes give the wider one, in the order `bool`, `int64`, `float64`, `complex128`.
-- `set`, `maskset`, `insert` and `pad` convert the value to the dtype of the array. An `int64` array drops the fraction, and NaN or a number out of range raises an error. Unlike in NumPy, a complex value that is inserted or padded widens the array to `complex128`.
-- A number in `where` counts as `int64` if it is whole and as `float64` otherwise. Unlike in NumPy, two numbers give `float64`, as `array` does for a table of numbers.
+- Arrays of different dtypes give the wider one, in the order `bool`, `int64`, `float64`, `complex128`. `setdiff1d` keeps the dtype of its first array.
+- `set`, `maskset`, `insert` and `pad` convert the value to the dtype of the array. An `int64` array drops the fraction, and NaN or a number out of range raises an error.
+
+Three things differ from NumPy:
+
+- A complex value that is inserted or padded widens the array to `complex128`.
+- A number in `where` counts as `int64` if it is whole, even if it is written `2.0`, and as `float64` otherwise. Two numbers give `float64`, as `array` does for a table of numbers.
+- `sort`, `unique`, `min`, `max` and the set operations look only at the real part of complex arrays.
 
 ```lua
 local i = array.array({3, 1, 2}, {dtype = "int64"})
@@ -419,6 +424,8 @@ Copy a part of a 1-D array. Another number of dimensions raises an error.
 - `start` (optional) - First position (1-based). A negative one counts from the end. Default: the first element, or the last one if `step` is negative
 - `stop` (optional) - Last position, which is included. A negative one counts from the end. Default: the last element, or the first one if `step` is negative
 - `step` (optional) - Distance between the positions (default: 1). A negative one goes backwards; 0 raises an error
+
+A `start` before the first element and a `stop` outside the array move to the nearest element, so `a:slice(1, 0)` is `{10}` and not empty. Going forwards from a `start` beyond the end gives an empty array.
 
 ```lua
 local a = array.array({10, 20, 30, 40, 50})

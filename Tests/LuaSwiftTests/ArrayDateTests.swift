@@ -174,6 +174,7 @@
       check("join(days:reshape({3, 1}):flatten())", all)
       check("join(days:reshape({3, 1}):T():squeeze())", all)
       check("join(days:slice(2, 3))", "2026-12-20T00:00:00 2026-12-21T00:00:00")
+      check("days:slice(100):dtype() .. ' ' .. #days:slice(100):tolist()", "date 0")
       check("join(np.getmask(days, np.greater(days, '2026-12-21')))", "2026-12-22T00:00:00")
       check("join(np.gather(days, {3}))", "2026-12-21T00:00:00")
       check("iso(np.get_neg(days, -1))", "2026-12-21T00:00:00")

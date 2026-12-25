@@ -61,17 +61,17 @@
       engine.registerFunction(name: "_luaswift_array_fftfreq", callback: fftfreqCallback)
 
       // Set operations
-      engine.registerFunction(name: "_luaswift_array_intersect1d", callback: acceptingDates(.dates, intersect1dCallback))
-      engine.registerFunction(name: "_luaswift_array_union1d", callback: acceptingDates(.dates, union1dCallback))
-      engine.registerFunction(name: "_luaswift_array_setdiff1d", callback: acceptingDates(.dates, setdiff1dCallback))
-      engine.registerFunction(name: "_luaswift_array_setxor1d", callback: acceptingDates(.dates, setxor1dCallback))
+      engine.registerFunction(name: "_luaswift_array_intersect1d", callback: acceptingDates(.dates, keepingDType(of: [0, 1], intersect1dCallback)))
+      engine.registerFunction(name: "_luaswift_array_union1d", callback: acceptingDates(.dates, keepingDType(of: [0, 1], union1dCallback)))
+      engine.registerFunction(name: "_luaswift_array_setdiff1d", callback: acceptingDates(.dates, keepingDType(setdiff1dCallback)))
+      engine.registerFunction(name: "_luaswift_array_setxor1d", callback: acceptingDates(.dates, keepingDType(of: [0, 1], setxor1dCallback)))
       engine.registerFunction(name: "_luaswift_array_in1d", callback: acceptingDates(.numbers, in1dCallback))
 
       // Advanced indexing
       engine.registerFunction(name: "_luaswift_array_getmask", callback: acceptingDates(.dates, mask: 1, getmaskCallback))
       engine.registerFunction(name: "_luaswift_array_gather", callback: acceptingDates(.dates, gatherCallback))
       engine.registerFunction(name: "_luaswift_array_get_neg", callback: acceptingDates(.numbers, getNegCallback))
-      engine.registerFunction(name: "_luaswift_array_maskset", callback: acceptingDates(.dates, mask: 1, masksetCallback))
+      engine.registerFunction(name: "_luaswift_array_maskset", callback: acceptingDates(.dates, mask: 1, keepingDType(storesValues: true, masksetCallback)))
 
       // Lua-side wiring: wire new functions into luaswift.array namespace
       try engine.run(luaPhase2Wrapper)

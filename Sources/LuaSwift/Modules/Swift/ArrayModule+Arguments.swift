@@ -15,8 +15,9 @@
 //  every shape, count and index of a script goes through these functions before
 //  a callback calculates with it.
 //
-//  The second part lets the callbacks that only move elements, which work on
-//  real numbers, handle complex arrays as well.
+//  The second part gives the results of callbacks that only move, select or store
+//  elements the dtype of their arrays. The third part lets the callbacks that move
+//  elements, which work on real numbers, handle complex arrays as well.
 //
 //  Neighbors:
 //    ArrayModule.swift, ArrayModule+Phase2Callbacks.swift — use the checks
@@ -166,27 +167,98 @@
     }
   }
 
+  // MARK: - The dtype of results
+
+  extension ArrayModule {
+
+    /// Let a callback that only moves, selects or stores elements keep the dtype.
+    ///
+    /// The callbacks calculate with `Double` and return float64. Here an int64 or bool
+    /// result gets its dtype back. All other results stay as they are.
+    /// - Parameters:
+    ///   - operands: The indices of the arguments whose elements the result holds, each an
+    ///     array, a list of arrays or a number. Different dtypes are promoted as in NumPy.
+    ///   - storesValues: Whether the callback stores other values too, which are then
+    ///     converted to the dtype.
+    static func keepingDType(
+      of operands: Set<Int> = [0], storesValues: Bool = false, _ callback: @escaping Callback
+    ) -> Callback {
+      return { args in
+        let result = try callback(args)
+        let dtype = promotedDType(args.indices.filter(operands.contains).map { args[$0] })
+        return try withDType(dtype, result, convertsElements: storesValues)
+      }
+    }
+
+    /// The dtype that holds the elements of all values, in the order bool, int64, float64.
+    ///
+    /// A number counts as int64 if it is whole. Without an array the dtype is float64, as
+    /// for an array that a script creates from numbers.
+    private static func promotedDType(_ values: [LuaValue]) -> ArrayDType {
+      var arrays: [ArrayDType] = []
+      var numbers: [ArrayDType] = []
+      func collect(_ value: LuaValue) {
+        if value.numberValue != nil {
+          numbers.append(value.intValue == nil ? .float64 : .int64)
+        } else if let table = value.tableValue, table["data"] != nil {
+          arrays.append(ArrayDType(from: table["dtype"]?.stringValue))
+        } else {
+          listItems(value)?.forEach(collect)
+        }
+      }
+      values.forEach(collect)
+      guard let first = arrays.first else { return .float64 }
+      return (arrays.dropFirst() + numbers).reduce(first, ArrayDType.promote)
+    }
+
+    /// The array, or the list of arrays, with this dtype if it is int64 or bool.
+    ///
+    /// - Parameter convertsElements: Whether elements may not fit the dtype yet.
+    /// - Throws: An error if an element does not fit into int64.
+    static func withDType(
+      _ dtype: ArrayDType, _ value: LuaValue, convertsElements: Bool = false
+    ) throws -> LuaValue {
+      guard dtype.isInteger else { return value }
+      if let list = value.arrayValue {
+        return .array(try list.map { try withDType(dtype, $0, convertsElements: convertsElements) })
+      }
+      guard var table = value.tableValue, let data = table["data"]?.arrayValue else { return value }
+      if convertsElements {
+        let numbers = data.compactMap(\.numberValue)
+        let elements =
+          dtype == .bool
+          ? numbers.map { $0 != 0 ? 1 : 0 } : try int64Values(numbers).map { Double($0) }
+        table["data"] = .array(elements.map { .number($0) })
+      }
+      table["dtype"] = .string(dtype.rawValue)
+      return .table(table)
+    }
+  }
+
   // MARK: - Complex arrays in callbacks that move elements
 
   extension ArrayModule {
 
-    /// Let a callback that only moves elements accept complex arrays.
+    /// Let a callback that only moves elements accept complex arrays and keep the dtype.
     ///
-    /// It runs once with the real and once with the imaginary parts, and the two
-    /// results are joined.
+    /// For complex arrays it runs once with the real and once with the imaginary parts,
+    /// and the two results are joined.
     /// - Parameters:
     ///   - values: The indices of arguments that are elements to store. Such an argument may
     ///     be a number, whose imaginary part is 0. All other numbers are counts or positions
     ///     and stay the same in both runs.
-    ///   - mask: The index of an argument that selects elements.
+    ///   - mask: The index of an argument that selects elements. All elements of the result
+    ///     then come from `values`, otherwise their dtype is that of the first argument.
     static func movingElements(
       values: Set<Int> = [], mask: Int? = nil, _ callback: @escaping Callback
     ) -> Callback {
+      let realCallback = keepingDType(
+        of: mask == nil ? [0] : values, storesValues: !values.isEmpty, callback)
       return { args in
         let isComplex = args.enumerated().contains { index, argument in
           index != mask && holdsComplex(argument)
         }
-        guard isComplex else { return try callback(args) }
+        guard isComplex else { return try realCallback(args) }
 
         func run(_ part: ComplexPart) throws -> LuaValue {
           try callback(

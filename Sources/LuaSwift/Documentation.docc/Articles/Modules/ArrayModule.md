@@ -241,6 +241,20 @@ local b = np.zeros({3}, "int64")
 print(b:dtype())            -- "int64"
 ```
 
+Functions that only move, select or store elements keep the dtype: reshaping and transposing, `slice`, `set`, `maskset`, `sort`, `unique`, `min` and `max` along an axis, `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`, `pad`, `where`, `diag`, `diagonal` and the set operations. The rules are those of NumPy, with two exceptions:
+
+- Arrays of different dtypes give the wider one, in the order `bool`, `int64`, `float64`, `complex128`.
+- `set`, `maskset`, `insert` and `pad` convert the value to the dtype of the array. An `int64` array drops the fraction, and NaN or a number out of range raises an error. Unlike in NumPy, a complex value that is inserted or padded widens the array to `complex128`.
+- A number in `where` counts as `int64` if it is whole and as `float64` otherwise. Unlike in NumPy, two numbers give `float64`, as `array` does for a table of numbers.
+
+```lua
+local i = np.array({3, 1, 2}, {dtype = "int64"})
+print(np.sort(i):dtype())                                 -- "int64"
+print(np.concatenate({i, np.array({0.5})}):dtype())       -- "float64"
+i:set(1, 2.7)
+print(i:get(1))                                           -- 2
+```
+
 #### a:iscomplex()
 
 Returns `true` if the array has `complex128` dtype.

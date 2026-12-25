@@ -145,7 +145,8 @@
       guard let first = args.first else {
         throw LuaError.callbackError("\(function): requires a \(dtype.rawValue) array")
       }
-      let a = try extractNDArray(first)
+      var a = try extractNDArray(first)
+      if dtype == .float64, a.dtype.isInteger { a = NDArray(shape: a.shape, data: a.real) }
       guard a.dtype == dtype else {
         let hint = dtype == .complex128 ? " (use complex_array)" : ""
         throw LuaError.callbackError("\(function): input must be \(dtype.rawValue)\(hint)")

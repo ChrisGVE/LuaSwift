@@ -65,7 +65,7 @@
       engine.registerFunction(name: "_luaswift_array_ndim", callback: acceptingDates(.numbers, ndimCallback))
       engine.registerFunction(name: "_luaswift_array_size", callback: acceptingDates(.numbers, sizeCallback))
       engine.registerFunction(name: "_luaswift_array_get", callback: acceptingDates(.numbers, getCallback))
-      engine.registerFunction(name: "_luaswift_array_set", callback: acceptingDates(.dates, setCallback))
+      engine.registerFunction(name: "_luaswift_array_set", callback: acceptingDates(.dates, keepingDType(storesValues: true, setCallback)))
 
       // Register reshaping operations
       engine.registerFunction(name: "_luaswift_array_reshape", callback: acceptingDates(.dates, movingElements(reshapeCallback)))
@@ -126,8 +126,8 @@
       engine.registerFunction(name: "_luaswift_array_mean", callback: meanCallback)
       engine.registerFunction(name: "_luaswift_array_std", callback: stdCallback)
       engine.registerFunction(name: "_luaswift_array_var", callback: varCallback)
-      engine.registerFunction(name: "_luaswift_array_min", callback: acceptingDates(.dates, minCallback))
-      engine.registerFunction(name: "_luaswift_array_max", callback: acceptingDates(.dates, maxCallback))
+      engine.registerFunction(name: "_luaswift_array_min", callback: acceptingDates(.dates, keepingDType(minCallback)))
+      engine.registerFunction(name: "_luaswift_array_max", callback: acceptingDates(.dates, keepingDType(maxCallback)))
       engine.registerFunction(name: "_luaswift_array_argmin", callback: acceptingDates(.numbers, argminCallback))
       engine.registerFunction(name: "_luaswift_array_argmax", callback: acceptingDates(.numbers, argmaxCallback))
       engine.registerFunction(name: "_luaswift_array_prod", callback: prodCallback)
@@ -151,7 +151,7 @@
       engine.registerFunction(name: "_luaswift_array_cumprod", callback: cumprodCallback)
 
       // Register sorting and searching
-      engine.registerFunction(name: "_luaswift_array_sort", callback: acceptingDates(.dates, sortCallback))
+      engine.registerFunction(name: "_luaswift_array_sort", callback: acceptingDates(.dates, keepingDType(sortCallback)))
       engine.registerFunction(name: "_luaswift_array_argsort", callback: acceptingDates(.numbers, argsortCallback))
       engine.registerFunction(name: "_luaswift_array_searchsorted", callback: acceptingDates(.numbers, searchsortedCallback))
       engine.registerFunction(name: "_luaswift_array_argwhere", callback: argwhereCallback)
@@ -4051,8 +4051,9 @@
         createArrayTable(ArrayData(shape: [numbers.count], data: numbers))
       }
 
-      guard returnIndex || returnInverse || returnCounts else { return list(uniqueValues) }
-      var results: [LuaValue] = [list(uniqueValues)]
+      let values = try withDType(arrayData.dtype, list(uniqueValues))
+      guard returnIndex || returnInverse || returnCounts else { return values }
+      var results: [LuaValue] = [values]
       if returnIndex { results.append(list(firstIndices)) }
       if returnInverse {
         results.append(createArrayTable(ArrayData(shape: arrayData.shape, data: inverse)))

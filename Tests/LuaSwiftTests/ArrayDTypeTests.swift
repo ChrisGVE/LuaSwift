@@ -565,4 +565,162 @@
     }
   }
 
+  // MARK: - Dtype Preservation Tests
+
+  /// Functions that only move, select or store elements keep the dtype (#50).
+  ///
+  /// The expected values are those of NumPy 2.5.
+  final class ArrayDTypePreservationTests: XCTestCase {
+    var engine: LuaEngine!
+
+    override func setUp() {
+      super.setUp()
+      do {
+        engine = try LuaEngine()
+        try ArrayModule.install(in: engine)
+        try engine.run("""
+          np = luaswift.array
+          i = np.array({3, 1, 2}, {dtype = "int64"})
+          b = np.array({1, 0, 1}, {dtype = "bool"})
+          f = np.array({1.5, 2.5, 3.5})
+          m = np.array({{4, 3}, {2, 1}}, {dtype = "int64"})
+          function show(v)
+              if type(v) ~= "table" then return string.format("%.14g", v) end
+              if v._data then return v:dtype() .. " " .. show(v:tolist()) end
+              local parts = {}
+              for k, item in ipairs(v) do parts[k] = show(item) end
+              return "{" .. table.concat(parts, ",") .. "}"
+          end
+          """)
+      } catch {
+        XCTFail("Failed to initialize engine: \(error)")
+      }
+    }
+
+    override func tearDown() {
+      engine = nil
+      super.tearDown()
+    }
+
+    private func check(
+      _ cases: [(code: String, expected: String)], file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+      for (code, expected) in cases {
+        let result = try engine.evaluate("return show(\(code))").stringValue
+        XCTAssertEqual(result, expected, code, file: file, line: line)
+      }
+    }
+
+    func testMovingElementsKeepsInt64() throws {
+      try check([
+        ("i:reshape({3, 1})", "int64 {{3},{1},{2}}"),
+        ("m:flatten()", "int64 {4,3,2,1}"),
+        ("i:reshape({3, 1}):squeeze()", "int64 {3,1,2}"),
+        ("i:expand_dims(-1)", "int64 {{3},{1},{2}}"),
+        ("m:T()", "int64 {{4,2},{3,1}}"),
+        ("np.tile(i, 2)", "int64 {3,1,2,3,1,2}"),
+        ("np.rep(i, 2)", "int64 {3,3,1,1,2,2}"),
+        ("np.flip(i)", "int64 {2,1,3}"),
+        ("np.roll(i, 1)", "int64 {2,3,1}"),
+        ("np.delete(i, 1)", "int64 {1,2}"),
+        ("i:slice(2, 3)", "int64 {1,2}"),
+        ("np.split(np.array({1, 2, 3, 4}, {dtype = 'int64'}), 2)", "{int64 {1,2},int64 {3,4}}"),
+        ("np.diag(i)", "int64 {{3,0,0},{0,1,0},{0,0,2}}"),
+        ("np.diagonal(m)", "int64 {4,1}"),
+      ])
+    }
+
+    func testMovingElementsKeepsBool() throws {
+      try check([
+        ("b:reshape({3, 1})", "bool {{1},{0},{1}}"),
+        ("np.concatenate({b, b})", "bool {1,0,1,1,0,1}"),
+        ("np.flip(b)", "bool {1,0,1}"),
+        ("b:slice(1, 2)", "bool {1,0}"),
+        ("np.sort(b)", "bool {0,1,1}"),
+        ("np.unique(b)", "bool {0,1}"),
+      ])
+    }
+
+    func testSelectingElementsKeepsTheDType() throws {
+      try check([
+        ("np.sort(i)", "int64 {1,2,3}"),
+        ("np.sort(m, 2)", "int64 {{3,4},{1,2}}"),
+        ("np.unique(i)", "int64 {1,2,3}"),
+        ("(np.unique(i, true))", "int64 {1,2,3}"),
+        ("np.min(m, 1)", "int64 {2,1}"),
+        ("np.max(m, 2)", "int64 {4,2}"),
+        ("np.max(m)", "4"),
+      ])
+    }
+
+    /// The widest dtype of the arrays, in the order bool, int64, float64.
+    func testArraysOfDifferentDTypesArePromoted() throws {
+      try check([
+        ("np.concatenate({i, b})", "int64 {3,1,2,1,0,1}"),
+        ("np.concatenate({i, f})", "float64 {3,1,2,1.5,2.5,3.5}"),
+        ("np.stack({b, i})", "int64 {{1,0,1},{3,1,2}}"),
+        ("np.union1d(b, b)", "bool {0,1}"),
+        ("np.union1d(i, b)", "int64 {0,1,2,3}"),
+        ("np.union1d(b, f)", "float64 {0,1,1.5,2.5,3.5}"),
+        ("np.intersect1d(i, b)", "int64 {1}"),
+        ("np.setxor1d(i, b)", "int64 {0,2,3}"),
+        ("np.setdiff1d(i, f)", "int64 {1,2,3}"),
+        ("np.where(b, i, b)", "int64 {3,0,2}"),
+        ("np.where(b, b, b)", "bool {1,0,1}"),
+        ("np.where(b, i, f)", "float64 {3,2.5,2}"),
+      ])
+    }
+
+    /// A Lua number stands for an integer if it is whole. Numbers alone give float64, as in
+    /// `array.array`.
+    func testWhereWithNumbers() throws {
+      try check([
+        ("np.where(b, i, 0)", "int64 {3,0,2}"),
+        ("np.where(b, 0.5, i)", "float64 {0.5,1,0.5}"),
+        ("np.where(b, b, 7)", "int64 {1,7,1}"),
+        ("np.where(b, 1, 0)", "float64 {1,0,1}"),
+      ])
+    }
+
+    /// Values to store are converted to the dtype of the array.
+    func testStoredValuesAreConverted() throws {
+      try check([
+        ("np.insert(i, 2, 2.7)", "int64 {3,2,1,2}"),
+        ("np.insert(b, 2, 5)", "bool {1,1,0,1}"),
+        ("np.pad(i, 1, 'constant', -2.7)", "int64 {-2,3,1,2,-2}"),
+        ("np.pad(b, 1, 'edge')", "bool {1,1,0,1,1}"),
+        ("(function() local a = i:copy(); a:set(1, 2.7); return a end)()", "int64 {2,1,2}"),
+        ("(function() local a = b:copy(); a:set(2, 5); return a end)()", "bool {1,1,1}"),
+        ("np.maskset(i:copy(), b, 2.7)", "int64 {2,1,2}"),
+      ])
+      for code in ["i:copy():set(1, 0/0)", "np.insert(i, 1, 1e300)", "np.maskset(i:copy(), b, 0/0)"] {
+        let message = try engine.evaluate(
+          "return tostring(select(2, pcall(function() return \(code) end)))").stringValue
+        XCTAssertTrue(message?.contains("does not fit into int64") == true, code)
+      }
+    }
+
+    func testOtherDTypesStayAsTheyWere() throws {
+      try check([
+        ("np.flip(f)", "float64 {3.5,2.5,1.5}"),
+        ("np.insert(f, 1, 7)", "float64 {7,1.5,2.5,3.5}"),
+      ])
+      let complex = try engine.evaluate("""
+        local c = np.array({1}, {dtype = "complex128"})
+        return np.concatenate({c, i}):dtype() .. " " .. np.insert(i, 1, c):dtype()
+        """)
+      XCTAssertEqual(complex.stringValue, "complex128 complex128")
+    }
+
+    /// `rfft` refused int64 arrays, which now reach it more often.
+    func testRealFFTAcceptsIntegers() throws {
+      let result = try engine.evaluate("""
+        local a = np.fft.rfft(np.flip(np.array({1, 2, 3, 4}, {dtype = "int64"})))
+        local e = np.fft.rfft(np.array({4, 3, 2, 1}))
+        return a:dtype() == "complex128" and np.real(a) == np.real(e) and np.imag(a) == np.imag(e)
+        """)
+      XCTAssertEqual(result.boolValue, true)
+    }
+  }
+
 #endif  // LUASWIFT_ARRAYSWIFT

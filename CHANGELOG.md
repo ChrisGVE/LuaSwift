@@ -77,13 +77,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   imaginary part of a complex array now, and an empty slice of dates stays a date array.
 - **Array functions that only move, select or store elements keep the dtype (#50).**
   They turned `int64` and `bool` arrays into `float64`, among them `reshape`, `slice`,
-  `sort`, `unique`, `concatenate`, `where`, `set` and the set operations. Arrays of
-  different dtypes give the wider one, except in `setdiff1d`, which keeps that of its
+  `sort`, `unique`, `concatenate`, `where`, `set` and the set operations. Real
+  arrays of different dtypes give the wider one, except in `setdiff1d`, which keeps that of its
   first array. `set`, `maskset`, `insert` and `pad` now convert the value to the dtype
   of the array, as NumPy does: `2.7` becomes `2` in an `int64` array, and NaN or a
   number out of range raises an error. A script that relied on the change to `float64`
   must create the array without a dtype. `min` and `max` along an axis without elements
   raise an error for `int64` and `bool`, which cannot hold infinity.
+- **`a:set()` and `array.maskset` store real numbers in complex arrays correctly.** `set`
+  kept the old imaginary part of the element, and `maskset` returned a `float64` array
+  without any imaginary parts.
 - **`array.fft.rfft` accepts `int64` and `bool` arrays.** It raised an error for them.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**
   `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,

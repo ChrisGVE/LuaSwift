@@ -250,7 +250,7 @@ Three things differ from NumPy:
 
 - A complex value that is inserted or padded widens the array to `complex128`.
 - A number in `where` counts as `int64` if it is whole, even if it is written `2.0`, and as `float64` otherwise. Two numbers give `float64`, as `array` does for a table of numbers.
-- `sort`, `unique`, `min`, `max` and the set operations look only at the real part of complex arrays.
+- `sort`, `unique`, `min`, `max` and the set operations look only at the real part of complex arrays, and their results are real.
 
 ```lua
 local i = np.array({3, 1, 2}, {dtype = "int64"})

@@ -1920,6 +1920,7 @@
 
       let flatIdx = arrayData.flatIndex(indices)
       arrayData.data[flatIdx] = value
+      arrayData.imag?[flatIdx] = 0
 
       return createArrayTable(arrayData)
     }

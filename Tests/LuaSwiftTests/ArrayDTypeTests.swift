@@ -722,6 +722,20 @@
       XCTAssertEqual(complex.stringValue, "complex128 complex128")
     }
 
+    /// A real number that is stored in a complex array has no imaginary part.
+    func testStoringRealNumbersInComplexArrays() throws {
+      try engine.run("""
+        function complex() return np.complex_array(np.array({1, 3}), np.array({2, 4})) end
+        function parts(c) return c:dtype() .. " " .. show(np.real(c)) .. " " .. show(np.imag(c)) end
+        stored = complex()
+        stored:set(1, 9)
+        """)
+      let result = try engine.evaluate(
+        "return parts(stored) .. '; ' .. parts(np.maskset(complex(), np.array({1, 0}), 9))")
+      let expected = "complex128 float64 {9,3} float64 {0,4}"
+      XCTAssertEqual(result.stringValue, "\(expected); \(expected)")
+    }
+
     /// `rfft` refused int64 arrays, which now reach it more often.
     func testRealFFTAcceptsIntegers() throws {
       let result = try engine.evaluate("""

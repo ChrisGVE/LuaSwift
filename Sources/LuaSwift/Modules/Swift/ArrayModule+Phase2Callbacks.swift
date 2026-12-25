@@ -304,8 +304,19 @@
         throw LuaError.callbackError("array.maskset: requires array, mask, and scalar value")
       }
       var a = try extractNDArray(args[0])
-      a.maskSet(try mask(args[1], for: a, "array.maskset"), value: value)
-      return ndArrayToLua(a)
+      let selected = try mask(args[1], for: a, "array.maskset")
+      guard let imag = a.imag else {
+        a.maskSet(selected, value: value)
+        return ndArrayToLua(a)
+      }
+
+      // ArraySwift drops the imaginary part, so set both parts as real arrays
+      var realPart = NDArray(shape: a.shape, data: a.real)
+      var imaginaryPart = NDArray(shape: a.shape, data: imag)
+      realPart.maskSet(selected, value: value)
+      imaginaryPart.maskSet(selected, value: 0)
+      return ndArrayToLua(
+        NDArray(shape: a.shape, dtype: .complex128, real: realPart.real, imag: imaginaryPart.real))
     }
   }
 

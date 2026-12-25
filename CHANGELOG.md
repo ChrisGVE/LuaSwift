@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already described (#45). The first two are the names of NumPy for `array.arg` and `-a`.
 - **`logical_and`, `logical_or` and `logical_xor` accept a number or a boolean** in place
   of an array (#48).
+- **A documentation page on API stability (#52)**: what each part of the version number
+  means, how something is deprecated before it is removed, and what may change about
+  errors.
 
 ### Changed
 - **The license files are complete.** LuaSwift stays under Apache 2.0. `LICENSE` now

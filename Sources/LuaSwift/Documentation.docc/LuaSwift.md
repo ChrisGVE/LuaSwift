@@ -47,6 +47,7 @@ try engine.run("""
 - ``LuaEngine``
 - ``LuaValue``
 - ``LuaEngineConfiguration``
+- <doc:APIStability>
 
 ### Data Exchange
 

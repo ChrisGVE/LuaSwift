@@ -27,6 +27,7 @@ LuaSwift is a lightweight Swift wrapper for embedding Lua in iOS and macOS appli
 |-------|-------------|
 | [Threading](threading.md) | Thread safety, engine pools, async/await |
 | [Engine Reuse](engine-reuse.md) | Patterns for long-running engines, state management |
+| [API Stability](../Sources/LuaSwift/Documentation.docc/Articles/APIStability.md) | What may change between versions, deprecation, errors |
 
 ### Modules
 

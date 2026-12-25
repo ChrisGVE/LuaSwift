@@ -348,6 +348,7 @@ extension LuaEngine {
     /// Use a fixed seed for reproducible tests.
     ///
     /// - Parameter seed: The seed value
+    /// - Throws: The same errors as ``run(_:chunkName:)``
     public func seed(_ seed: Int) throws {
         try run("math.randomseed(\(seed))")
     }

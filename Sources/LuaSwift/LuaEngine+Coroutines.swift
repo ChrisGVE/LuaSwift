@@ -107,7 +107,12 @@ extension LuaEngine {
     ///   - values: Optional values to pass to the coroutine. On first resume,
     ///             these become the function arguments. On subsequent resumes,
     ///             they become the return values of `coroutine.yield()`.
-    /// - Returns: The result of the resume operation
+    /// - Returns: The result of the resume operation. An error raised by the
+    ///   coroutine itself is returned as ``CoroutineResult/error(_:)``, not thrown.
+    /// - Throws: ``LuaError/coroutineError(_:)`` if the coroutine was destroyed,
+    ///   ``LuaError/enginePaused`` if the engine is paused in a debug handler, or
+    ///   another ``LuaError`` if a value from the coroutine cannot be converted,
+    ///   such as ``LuaError/cyclicTable``
     ///
     /// ## Example
     ///

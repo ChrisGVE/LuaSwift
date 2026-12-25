@@ -711,68 +711,109 @@ public struct MathExprModule: LuaSwiftModule {
     }
     local eval = setmetatable({}, eval_mt)
 
+    -- The partner of every closed brace: position of "{" -> position of "}"
+    local function matchBraces(expr)
+        local partner, open = {}, {}
+        for position, brace in expr:gmatch("()([{}])") do
+            if brace == "{" then
+                open[#open + 1] = position
+            elseif #open > 0 then
+                partner[open[#open]] = position
+                open[#open] = nil
+            end
+        end
+        return partner
+    end
+
+    local latexFunctions = {"sin", "cos", "tan", "asin", "acos", "atan",
+                            "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+                            "log", "ln", "exp", "sqrt"}
+
+    -- Greek letters (both as constants and variables)
+    local greekLetters = {"pi", "theta", "alpha", "beta", "gamma", "delta", "epsilon",
+                          "lambda", "mu", "sigma", "phi", "omega"}
+
     -- LaTeX to standard notation preprocessor
+    --
+    -- Groups in braces can contain each other to any depth. They are not converted from the
+    -- inside out, because a script could then exhaust the stack of the host with a deep
+    -- expression, or its time with a long one. Instead the text around each group, such as
+    -- \\frac{ and }, is replaced where it stands, and what is inside stays in place.
     function eval.latexToStandard(latex)
         local expr = latex
+        local partner = matchBraces(expr)
+        local edits = {}  -- first position -> {last position, new text}
 
-        -- Convert the content of a braced group, which may hold groups itself
-        local function inner(group)
-            return eval.latexToStandard(group:sub(2, -2))
+        local function replace(first, last, text)
+            edits[first] = {last, text}
         end
 
-        -- Handle fractions: \\frac{a}{b} -> (a)/(b)
-        expr = expr:gsub("\\\\frac%s*(%b{})%s*(%b{})", function(num, den)
-            return "(" .. inner(num) .. ")/(" .. inner(den) .. ")"
-        end)
-
-        -- Handle nth roots: \\sqrt[n]{x} -> (x)^(1/(n))
-        expr = expr:gsub("\\\\sqrt%s*%[([^%]]+)%]%s*(%b{})", function(n, x)
-            return "(" .. inner(x) .. ")^(1/(" .. n .. "))"
-        end)
-
-        -- Handle square roots: \\sqrt{x} -> sqrt(x)
-        expr = expr:gsub("\\\\sqrt%s*(%b{})", function(x)
-            return "sqrt(" .. inner(x) .. ")"
-        end)
-
-        -- Handle function names: remove backslash
-        local functions = {"sin", "cos", "tan", "asin", "acos", "atan",
-                          "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
-                          "log", "ln", "exp", "sqrt"}
-        for _, func in ipairs(functions) do
-            -- \\sin{x} -> sin(x)
-            expr = expr:gsub("\\\\" .. func .. "%s*(%b{})", function(x)
-                return func .. "(" .. inner(x) .. ")"
-            end)
-            expr = expr:gsub("\\\\" .. func .. "([^a-zA-Z])", func .. "%1")
-            expr = expr:gsub("\\\\" .. func .. "$", func)
+        -- Replace a prefix that ends with "{", and the partner of that brace
+        local function convertGroups(pattern, opening, closing)
+            for first, brace in expr:gmatch(pattern) do
+                if partner[brace] then
+                    replace(first, brace, opening)
+                    replace(partner[brace], partner[brace], closing)
+                end
+            end
         end
 
-        -- Handle Greek letters (both as constants and variables)
-        local greekLetters = {
-            pi = "pi", theta = "theta", alpha = "alpha", beta = "beta",
-            gamma = "gamma", delta = "delta", epsilon = "epsilon",
-            lambda = "lambda", mu = "mu", sigma = "sigma", phi = "phi",
-            omega = "omega"
-        }
-        for greek, name in pairs(greekLetters) do
-            expr = expr:gsub("\\\\" .. greek .. "([^a-zA-Z])", name .. "%1")
-            expr = expr:gsub("\\\\" .. greek .. "$", name)
+        -- \\frac{a}{b} -> (a)/(b)
+        for first, brace in expr:gmatch("()\\\\frac%s*(){") do
+            local middle = partner[brace]
+            local second = middle and expr:match("^%s*(){", middle + 1)
+            if second and partner[second] then
+                replace(first, brace, "(")
+                replace(middle, second, ")/(")
+                replace(partner[second], partner[second], ")")
+            end
         end
 
-        -- Handle exponents with braces: x^{n} -> x^(n)
-        expr = expr:gsub("%^%s*(%b{})", function(exp)
-            return "^(" .. inner(exp) .. ")"
-        end)
+        -- \\sqrt[n]{x} -> (x)^(1/(n)). The index n contains no bracket, so it has no
+        -- such root itself and this converts one level only.
+        for first, n, brace in expr:gmatch("()\\\\sqrt%s*%[([^%[%]]+)%]%s*(){") do
+            if partner[brace] then
+                replace(first, brace, "(")
+                replace(partner[brace], partner[brace],
+                        ")^(1/(" .. eval.latexToStandard(n) .. "))")
+            end
+        end
 
-        -- Handle subscripts: x_{i} -> x_i (as variable name)
-        expr = expr:gsub("([a-zA-Z])_%s*{([^}]+)}", "%1_%2")
+        -- \\sin{x} -> sin(x)
+        for _, func in ipairs(latexFunctions) do
+            convertGroups("()\\\\" .. func .. "%s*(){", func .. "(", ")")
+        end
 
-        -- Handle parentheses: \\left( and \\right) -> ( and )
-        expr = expr:gsub("\\\\left%s*%(", "(")
-        expr = expr:gsub("\\\\right%s*%)", ")")
-        expr = expr:gsub("\\\\left%s*%[", "[")
-        expr = expr:gsub("\\\\right%s*%]", "]")
+        -- x^{n} -> x^(n)
+        convertGroups("()%^%s*(){", "^(", ")")
+
+        -- x_{i} -> x_i (as variable name)
+        convertGroups("[a-zA-Z]()_%s*(){", "_", "")
+
+        -- An edit inside the index of a root is passed over: the index is converted already
+        local pieces, position = {}, 1
+        for first = 1, #expr do
+            local edit = edits[first]
+            if edit and first >= position then
+                pieces[#pieces + 1] = expr:sub(position, first - 1)
+                pieces[#pieces + 1] = edit[2]
+                position = edit[1] + 1
+            end
+        end
+        pieces[#pieces + 1] = expr:sub(position)
+        expr = table.concat(pieces)
+
+        -- Remove the backslash of function names and Greek letters
+        for _, names in ipairs({latexFunctions, greekLetters}) do
+            for _, name in ipairs(names) do
+                expr = expr:gsub("\\\\" .. name .. "([^a-zA-Z])", name .. "%1")
+                expr = expr:gsub("\\\\" .. name .. "$", name)
+            end
+        end
+
+        -- \\left( and \\left[ -> (, \\right) and \\right] -> )
+        expr = expr:gsub("\\\\left%s*[%(%[]", "(")
+        expr = expr:gsub("\\\\right%s*[%)%]]", ")")
         expr = expr:gsub("\\\\left%s*{", "{")
         expr = expr:gsub("\\\\right%s*}", "}")
 
@@ -791,6 +832,23 @@ public struct MathExprModule: LuaSwiftModule {
             return eval.latexToStandard(input)
         end
         return input
+    end
+
+    -- The same for the values of a table, which stays unchanged itself
+    local function withoutLatexValues(values)
+        local converted = {}
+        for name, value in pairs(values or {}) do
+            converted[name] = withoutLatex(value)
+        end
+        return converted
+    end
+
+    -- Lua 5.1 ignores the base of math.log
+    local log = math.log
+    if _VERSION == "Lua 5.1" then
+        log = function(x, base)
+            return base and math.log(x) / math.log(base) or math.log(x)
+        end
     end
 
     -- Constants for evaluation.
@@ -818,7 +876,7 @@ public struct MathExprModule: LuaSwiftModule {
         acosh = function(x) return math.log(x + math.sqrt(x*x - 1)) end,
         atanh = function(x) return 0.5 * math.log((1 + x) / (1 - x)) end,
         -- Exponential and logarithmic
-        exp = math.exp, log = math.log, log10 = math.log10,
+        exp = math.exp, log = log, log10 = math.log10,
         log2 = function(x) return math.log(x) / math.log(2) end,
         ln = math.log,
         -- Power and roots
@@ -847,36 +905,36 @@ public struct MathExprModule: LuaSwiftModule {
     -- Swift-backed parse (uses NumericSwift MathExpr.parse)
     -- Returns AST from tokens array
     function eval.parse_swift(tokens)
-        return _parse(tokens)
+        return _parse(withoutLatex(tokens))
     end
 
     -- Swift-backed evaluate (uses NumericSwift MathExpr.evaluate)
     -- Evaluates AST with optional variable bindings (real numbers only)
     function eval.evaluate_swift(ast, vars)
-        return _evaluate(ast, vars or {})
+        return _evaluate(withoutLatex(ast), vars or {})
     end
 
     -- Swift-backed to_string (uses NumericSwift MathExpr.toString)
     -- Converts AST back to expression string
     function eval.to_string_swift(ast)
-        return _to_string(ast)
+        return _to_string(withoutLatex(ast))
     end
 
     -- Swift-backed substitute (uses NumericSwift MathExpr.substitute)
     -- Substitutes variables in AST with values or expressions
     function eval.substitute_swift(ast, substitutions)
-        return _substitute(ast, substitutions or {})
+        return _substitute(ast, withoutLatexValues(substitutions))
     end
 
     -- Swift-backed find_variables (uses NumericSwift MathExpr.findVariables)
     -- Returns array of variable names in AST
     function eval.find_variables_swift(ast)
-        return _find_variables(ast)
+        return _find_variables(withoutLatex(ast))
     end
 
     -- Find all variable names in an AST (delegates to Swift/NumericSwift)
     function eval.find_variables(ast)
-        return _find_variables(ast)
+        return _find_variables(withoutLatex(ast))
     end
 
     -- Convenience function: parse and evaluate expression using Swift
@@ -1228,7 +1286,7 @@ public struct MathExprModule: LuaSwiftModule {
         sin = "math.sin", cos = "math.cos", tan = "math.tan",
         asin = "math.asin", acos = "math.acos", atan = "math.atan",
         atan2 = "math.atan2 or function(y,x) return math.atan(y,x) end",
-        exp = "math.exp", log = "math.log", log10 = "math.log10",
+        exp = "math.exp", log = "_log", log10 = "math.log10",
         sqrt = "math.sqrt", abs = "math.abs",
         floor = "math.floor", ceil = "math.ceil",
         min = "math.min", max = "math.max",
@@ -1351,6 +1409,9 @@ public struct MathExprModule: LuaSwiftModule {
             "    local _asinh = function(x) return math.log(x + math.sqrt(x*x + 1)) end",
             "    local _acosh = function(x) return math.log(x + math.sqrt(x*x - 1)) end",
             "    local _atanh = function(x) return 0.5 * math.log((1 + x) / (1 - x)) end",
+            _VERSION == "Lua 5.1"
+                and "    local _log = function(x, b) return b and math.log(x) / math.log(b) or math.log(x) end"
+                or "    local _log = math.log",
             "    local _log2 = function(x) return math.log(x) / math.log(2) end",
             "    local _cbrt = function(x) return x >= 0 and x^(1/3) or -((-x)^(1/3)) end",
             "    local _sign = function(x) return x > 0 and 1 or (x < 0 and -1 or 0) end",
@@ -1423,12 +1484,12 @@ public struct MathExprModule: LuaSwiftModule {
     -- Substitute variables in AST with expressions (delegates to Swift/NumericSwift)
     -- Accepts numbers, expression strings, or AST nodes as replacement values
     function eval.substitute(ast, vars)
-        return _substitute(ast, vars or {})
+        return _substitute(ast, withoutLatexValues(vars))
     end
 
     -- Convert AST back to expression string (delegates to Swift/NumericSwift)
     function eval.to_string(ast)
-        return _to_string(ast)
+        return _to_string(withoutLatex(ast))
     end
 
     -- Helper to format a number for display

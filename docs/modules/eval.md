@@ -245,7 +245,7 @@ eval.latexToStandard("\\pi + \\theta")      -- "pi + theta"
 -- Exponents
 eval.latexToStandard("x^{2}")               -- "x^(2)"
 
--- Auto-detection
+-- Auto-detection: an expression with a backslash is converted
 eval("\\frac{1}{2}")                        -- 0.5 (LaTeX auto-detected)
 ```
 

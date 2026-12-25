@@ -1613,10 +1613,75 @@ final class MathExprModuleTests: XCTestCase {
         XCTAssertThrowsError(try number(#"m("\\frac{1}{2")"#))
     }
 
-    func testDeeplyNestedLaTeXRaisesAnErrorInsteadOfCrashing() throws {
-        XCTAssertThrowsError(
-            try number(#"m(("\\sqrt{"):rep(100000) .. "4" .. ("}"):rep(100000))"#))
-        XCTAssertEqual(try number(#"m(("\\sqrt{"):rep(20) .. "1" .. ("}"):rep(20))"#), 1)
+    func testLaTeXInFunctionsThatTakeAnExpression() throws {
+        let cases = [
+            (#"m.to_string("\\frac{x}{2}")"#, #"m.to_string("(x)/(2)")"#),
+            (#"m.to_string_swift("\\frac{x}{2}")"#, #"m.to_string_swift("(x)/(2)")"#),
+            (#"table.concat(m.find_variables("\\frac{x}{2}"))"#, #""x""#),
+            (#"table.concat(m.find_variables_swift("\\frac{x}{2}"))"#, #""x""#),
+            (#"m.evaluate_swift("\\frac{x}{2}", {x = 3})"#, "1.5"),
+            (#"m.eval_ast(m.parse_swift("\\frac{x}{2}"), {x = 3})"#, "1.5"),
+            (#"m.eval_ast(m.substitute(m.parse("x/2"), {x = "\\sqrt{4}"}), {})"#, "1.0"),
+            (#"m.eval_ast(m.substitute_swift(m.parse("x/2"), {x = "\\sqrt{4}"}), {})"#, "1.0"),
+            (#"m.solve("\\frac{x}{2} = 3")"#, #"m.solve("x/2 = 3")"#),
+        ]
+        for (latex, expected) in cases {
+            let same = try engine.evaluate(
+                """
+                local m = require('luaswift.mathexpr')
+                local function text(v)
+                    if type(v) ~= 'table' then return tostring(v) end
+                    local t = {}
+                    for k, x in pairs(v) do t[#t + 1] = tostring(k) .. '=' .. text(x) end
+                    table.sort(t)
+                    return table.concat(t, ',')
+                end
+                return text(\(latex)) == text(\(expected))
+                """)
+            XCTAssertEqual(same.boolValue, true, latex)
+        }
+    }
+
+    func testLaTeXConversionOfBracketsIndicesAndSubscripts() throws {
+        XCTAssertEqual(try number(#"m("\\left[x + 1\\right]", {x = 2})"#), 3)
+        XCTAssertEqual(try number(#"m("\\sqrt[\\frac{1}{2}]{3}")"#), 9, accuracy: 1e-12)
+        let value = try engine.evaluate(
+            #"return require('luaswift.mathexpr').latexToStandard("x_{a_{b}} + y_{1}")"#)
+        XCTAssertEqual(value.stringValue, "x_a_b + y_1")
+    }
+
+    /// Hostile input must not exhaust the stack of a secondary thread, which is 512 KB.
+    func testLaTeXConversionOfDeepAndUnbalancedGroups() throws {
+        let code = #"""
+            local m = require('luaswift.mathexpr')
+            local n = 5000
+            local deep = m.latexToStandard(("\\sqrt{"):rep(n) .. "1" .. ("}"):rep(n))
+            assert(deep == ("sqrt("):rep(n) .. "1" .. (")"):rep(n))
+            for _, text in ipairs({"\\sqrt{", "\\frac{", "x_{", "x^{", "\\sqrt[", "{", "}"}) do
+                m.latexToStandard(text:rep(n))
+                m.latexToStandard(text:rep(n) .. "}")
+            end
+            return true
+            """#
+        let finished = expectation(description: "converted")
+        let engine = self.engine!
+        let thread = Thread {
+            do {
+                XCTAssertEqual(try engine.evaluate(code).boolValue, true)
+            } catch {
+                XCTFail("\(error)")
+            }
+            finished.fulfill()
+        }
+        thread.stackSize = 512 * 1024
+        thread.start()
+        wait(for: [finished], timeout: 30)
+    }
+
+    func testLogUsesItsBase() throws {
+        XCTAssertEqual(try number(#"m("log(8, 2)")"#), 3, accuracy: 1e-12)
+        XCTAssertEqual(try number(#"m.compile("log(8, x)")(2)"#), 3, accuracy: 1e-12)
+        XCTAssertEqual(try number(#"m.compile("log(x)")(1)"#), 0)
     }
 
     // MARK: - Complex Number Literal Tests

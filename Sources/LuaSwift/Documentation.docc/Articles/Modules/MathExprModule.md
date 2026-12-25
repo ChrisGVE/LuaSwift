@@ -464,7 +464,7 @@ Supported conversions:
 | `x^{n}` | `x^(n)` |
 | `\sin`, `\cos`, … | `sin`, `cos`, … |
 | `\pi`, `\theta`, `\alpha`, … | `pi`, `theta`, `alpha`, … |
-| `\left(`, `\right)` | `(`, `)` |
+| `\left(`, `\right)`, `\left[`, `\right]` | `(`, `)` |
 | `\sum_{var=a}^{b} body` | delegates to `series.sum` |
 | `\prod_{var=a}^{b} body` | delegates to `series.product` |
 
@@ -473,7 +473,7 @@ local std = eval.latexToStandard("\\frac{x^{2}+1}{2}")
 print(std)                               -- (x^(2)+1)/(2)
 print(eval.eval(std, {x = 3}))           -- 5.0
 
--- Every function that takes an expression detects LaTeX and converts it
+-- Every function that takes an expression converts LaTeX by itself if it finds a backslash
 print(eval.eval("\\frac{x}{2}", {x = 3}))   -- 1.5
 local tokens = eval.tokenize("\\sin(x)")
 -- Equivalent to eval.tokenize("sin(x)")

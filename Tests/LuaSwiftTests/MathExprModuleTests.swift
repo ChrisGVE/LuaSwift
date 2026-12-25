@@ -1569,6 +1569,56 @@ final class MathExprModuleTests: XCTestCase {
         XCTAssertEqual(result.numberValue ?? 0, 15, accuracy: 1e-10)
     }
 
+    // MARK: - LaTeX in Every Entry Point
+
+    /// Evaluate a Lua expression in which `m` is the module.
+    private func number(_ expression: String) throws -> Double {
+        let value = try engine.evaluate(
+            "local m = require('luaswift.mathexpr') return " + expression)
+        return try XCTUnwrap(value.numberValue, expression)
+    }
+
+    func testLaTeXIsAcceptedByEveryEntryPoint() throws {
+        XCTAssertEqual(try number(#"m("\\frac{1}{2}")"#), 0.5)
+        XCTAssertEqual(try number(#"m.eval("\\frac{x}{2}", {x = 3})"#), 1.5)
+        XCTAssertEqual(try number(#"m.eval_swift("\\frac{x}{2}", {x = 3})"#), 1.5)
+        XCTAssertEqual(try number(#"m.solve("\\frac{1}{2} + \\sqrt{4}")"#), 2.5)
+        XCTAssertEqual(try number(#"m.compile("\\frac{x}{2}")({x = 4})"#), 2)
+        XCTAssertEqual(try number(#"m.eval_ast(m.parse("\\frac{x}{2}"), {x = 5})"#), 2.5)
+        XCTAssertEqual(try number(#"m.eval_ast(m.parse_string("\\frac{x}{2}"), {x = 5})"#), 2.5)
+        XCTAssertEqual(try number(#"m.eval("y + 1", {y = "\\frac{1}{2}"})"#), 1.5)
+    }
+
+    func testLaTeXConversionFollowsNestedBraces() throws {
+        let cases = [
+            (#"\\frac{x^{2}+1}{2}"#, "(x^(2)+1)/(2)"),
+            (#"\\frac{\\sin(x)^{2}}{2}"#, "(sin(x)^(2))/(2)"),
+            (#"\\frac{\\frac{1}{2}}{\\sqrt{x}}"#, "((1)/(2))/(sqrt(x))"),
+            (#"\\sqrt{\\frac{a}{b}}"#, "sqrt((a)/(b))"),
+            (#"\\sqrt[3]{x^{2}}"#, "(x^(2))^(1/(3))"),
+            (#"x^{y^{2}}"#, "x^(y^(2))"),
+            (#"\\sin{x}"#, "sin(x)"),
+            (#"\\cos{\\frac{x}{2}}"#, "cos((x)/(2))"),
+            (#"\\pi + \\theta"#, "pi + theta"),
+        ]
+        for (latex, expected) in cases {
+            let value = try engine.evaluate(
+                "return require('luaswift.mathexpr').latexToStandard(\"\(latex)\")")
+            XCTAssertEqual(value.stringValue, expected)
+        }
+    }
+
+    func testUnknownLaTeXStillRaisesAnError() {
+        XCTAssertThrowsError(try number(#"m("\\unknown{1}")"#))
+        XCTAssertThrowsError(try number(#"m("\\frac{1}{2")"#))
+    }
+
+    func testDeeplyNestedLaTeXRaisesAnErrorInsteadOfCrashing() throws {
+        XCTAssertThrowsError(
+            try number(#"m(("\\sqrt{"):rep(100000) .. "4" .. ("}"):rep(100000))"#))
+        XCTAssertEqual(try number(#"m(("\\sqrt{"):rep(20) .. "1" .. ("}"):rep(20))"#), 1)
+    }
+
     // MARK: - Complex Number Literal Tests
 
     func testTokenizeImaginaryLiteral() throws {

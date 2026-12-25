@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **NaN, infinity or a number out of range in an `int64` array raises an error.** It
   crashed the host process, which neither `pcall` nor the sandbox can prevent.
+- **`math.eval` accepts LaTeX wherever it takes an expression.** `eval("\\frac{1}{2}")`,
+  `solve`, `compile` and `parse` raised a parse error, although the documentation says
+  that LaTeX is detected. Fractions, roots and exponents may now contain each other,
+  as in `\frac{x^{2}+1}{2}`, and `\sin{x}` gives `sin(x)`.
 - **`mathx.log` accepts a base, as `math.log` does (#39).** `mathx.log(8, 2)` ignored
   the 2 and returned the natural logarithm. The base may also be complex.
 - **All complex functions of `mathx` accept the numbers of `luaswift.complex`.** The

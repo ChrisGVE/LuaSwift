@@ -715,19 +715,24 @@ public struct MathExprModule: LuaSwiftModule {
     function eval.latexToStandard(latex)
         local expr = latex
 
+        -- Convert the content of a braced group, which may hold groups itself
+        local function inner(group)
+            return eval.latexToStandard(group:sub(2, -2))
+        end
+
         -- Handle fractions: \\frac{a}{b} -> (a)/(b)
-        expr = expr:gsub("\\\\frac%s*{([^}]+)}%s*{([^}]+)}", function(num, den)
-            return "(" .. num .. ")/(" .. den .. ")"
+        expr = expr:gsub("\\\\frac%s*(%b{})%s*(%b{})", function(num, den)
+            return "(" .. inner(num) .. ")/(" .. inner(den) .. ")"
         end)
 
         -- Handle nth roots: \\sqrt[n]{x} -> (x)^(1/(n))
-        expr = expr:gsub("\\\\sqrt%s*%[([^%]]+)%]%s*{([^}]+)}", function(n, x)
-            return "(" .. x .. ")^(1/(" .. n .. "))"
+        expr = expr:gsub("\\\\sqrt%s*%[([^%]]+)%]%s*(%b{})", function(n, x)
+            return "(" .. inner(x) .. ")^(1/(" .. n .. "))"
         end)
 
         -- Handle square roots: \\sqrt{x} -> sqrt(x)
-        expr = expr:gsub("\\\\sqrt%s*{([^}]+)}", function(x)
-            return "sqrt(" .. x .. ")"
+        expr = expr:gsub("\\\\sqrt%s*(%b{})", function(x)
+            return "sqrt(" .. inner(x) .. ")"
         end)
 
         -- Handle function names: remove backslash
@@ -735,6 +740,10 @@ public struct MathExprModule: LuaSwiftModule {
                           "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
                           "log", "ln", "exp", "sqrt"}
         for _, func in ipairs(functions) do
+            -- \\sin{x} -> sin(x)
+            expr = expr:gsub("\\\\" .. func .. "%s*(%b{})", function(x)
+                return func .. "(" .. inner(x) .. ")"
+            end)
             expr = expr:gsub("\\\\" .. func .. "([^a-zA-Z])", func .. "%1")
             expr = expr:gsub("\\\\" .. func .. "$", func)
         end
@@ -752,8 +761,8 @@ public struct MathExprModule: LuaSwiftModule {
         end
 
         -- Handle exponents with braces: x^{n} -> x^(n)
-        expr = expr:gsub("%^%s*{([^}]+)}", function(exp)
-            return "^(" .. exp .. ")"
+        expr = expr:gsub("%^%s*(%b{})", function(exp)
+            return "^(" .. inner(exp) .. ")"
         end)
 
         -- Handle subscripts: x_{i} -> x_i (as variable name)
@@ -774,6 +783,14 @@ public struct MathExprModule: LuaSwiftModule {
     local function isLatex(expr)
         -- Check for LaTeX patterns
         return expr:match("\\\\") ~= nil
+    end
+
+    -- Convert a string that contains LaTeX notation, return anything else as it is
+    local function withoutLatex(input)
+        if type(input) == "string" and isLatex(input) then
+            return eval.latexToStandard(input)
+        end
+        return input
     end
 
     -- Constants for evaluation.
@@ -824,11 +841,7 @@ public struct MathExprModule: LuaSwiftModule {
 
     -- Tokenize expression (calls Swift)
     function eval.tokenize(expr)
-        -- Preprocess LaTeX notation if detected
-        if isLatex(expr) then
-            expr = eval.latexToStandard(expr)
-        end
-        return _tokenize(expr)
+        return _tokenize(withoutLatex(expr))
     end
 
     -- Swift-backed parse (uses NumericSwift MathExpr.parse)
@@ -869,10 +882,7 @@ public struct MathExprModule: LuaSwiftModule {
     -- Convenience function: parse and evaluate expression using Swift
     -- For real-valued expressions without complex numbers
     function eval.eval_swift(expr, vars)
-        if isLatex(expr) then
-            expr = eval.latexToStandard(expr)
-        end
-        return _evaluate(expr, vars or {})
+        return _evaluate(withoutLatex(expr), vars or {})
     end
 
     -- Parse expression string or token array to AST (delegates to Swift/NumericSwift).
@@ -880,12 +890,12 @@ public struct MathExprModule: LuaSwiftModule {
     -- parseCallback reconstructs the expression string from token tables internally.
     function eval.parse(expr_or_tokens)
         -- Call the Swift parseCallback which handles both strings and token arrays
-        return _parse(expr_or_tokens)
+        return _parse(withoutLatex(expr_or_tokens))
     end
 
     -- Alias: parse_string takes a plain expression string and returns an AST table
     function eval.parse_string(expr)
-        return _parse_string(expr)
+        return _parse_string(withoutLatex(expr))
     end
 
     -- Helper to check if value is a complex table

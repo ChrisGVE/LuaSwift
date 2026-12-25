@@ -473,7 +473,8 @@ local std = eval.latexToStandard("\\frac{x^{2}+1}{2}")
 print(std)                               -- (x^(2)+1)/(2)
 print(eval.eval(std, {x = 3}))           -- 5.0
 
--- LaTeX is detected and preprocessed automatically in tokenize and eval_swift
+-- Every function that takes an expression detects LaTeX and converts it
+print(eval.eval("\\frac{x}{2}", {x = 3}))   -- 1.5
 local tokens = eval.tokenize("\\sin(x)")
 -- Equivalent to eval.tokenize("sin(x)")
 ```

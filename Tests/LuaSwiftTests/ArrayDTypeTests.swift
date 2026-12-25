@@ -653,6 +653,16 @@
       ])
     }
 
+    /// The extremes of no elements are infinite, which int64 and bool cannot hold.
+    func testExtremesAlongAnEmptyAxis() throws {
+      try check([("np.min(np.zeros({2, 0}), 2)", "float64 {inf,inf}")])
+      for code in ["np.min(np.zeros({2, 0}, 'int64'), 2)", "np.max(np.zeros({2, 0}, 'bool'), 2)"] {
+        let message = try engine.evaluate(
+          "return tostring(select(2, pcall(function() return \(code) end)))").stringValue
+        XCTAssertTrue(message?.contains("has no elements") == true, code)
+      }
+    }
+
     /// The widest dtype of the arrays, in the order bool, int64, float64.
     func testArraysOfDifferentDTypesArePromoted() throws {
       try check([

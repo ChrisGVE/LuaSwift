@@ -3330,6 +3330,19 @@
       }
     }
 
+    /// Refuse the extremes along an axis without elements for int64 and bool.
+    ///
+    /// They are infinite, which only float64 can hold.
+    private static func checkExtremesExist(
+      _ arrayData: ArrayData, axis: Int, _ function: String
+    ) throws {
+      guard arrayData.dtype.isInteger, arrayData.shape.indices.contains(axis) else { return }
+      guard arrayData.shape[axis] > 0 else {
+        throw LuaError.callbackError(
+          "\(function): the axis of the \(arrayData.dtype.rawValue) array has no elements")
+      }
+    }
+
     private static func minCallback(_ args: [LuaValue]) throws -> LuaValue {
       guard let arg = args.first else {
         throw LuaError.callbackError("array.min: missing argument")
@@ -3347,6 +3360,7 @@
         throw LuaError.callbackError("array.min: axis must be an integer")
       }
 
+      try checkExtremesExist(arrayData, axis: zeroBased(axis), "array.min")
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: minimum)
     }
 
@@ -3367,6 +3381,7 @@
         throw LuaError.callbackError("array.max: axis must be an integer")
       }
 
+      try checkExtremesExist(arrayData, axis: zeroBased(axis), "array.max")
       return try reduceAlongAxis(arrayData, axis: zeroBased(axis), reduction: maximum)
     }
 

@@ -81,7 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dtypes give the wider one. `set`, `maskset`, `insert` and `pad` now convert the value to
   the dtype of the array, as NumPy does: `2.7` becomes `2` in an `int64` array, and NaN or
   a number out of range raises an error. A script that relied on the change to `float64`
-  must create the array without a dtype.
+  must create the array without a dtype. `min` and `max` along an axis without elements
+  raise an error for `int64` and `bool`, which cannot hold infinity.
 - **`array.fft.rfft` accepts `int64` and `bool` arrays.** It raised an error for them.
 - **Array functions that move elements keep the imaginary part of complex arrays (#40).**
   `concatenate`, `stack`, `split`, `tile`, `rep`, `flip`, `roll`, `insert`, `delete`,

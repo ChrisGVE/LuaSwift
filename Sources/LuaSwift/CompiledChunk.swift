@@ -178,6 +178,9 @@ public struct CompiledChunk: Codable, Equatable, Sendable {
     /// `chunkName` uses `decodeIfPresent` so that v1 chunks (format version 1,
     /// no `chunkName` key) decode cleanly with `chunkName == nil`. All other
     /// fields were present in v1, so they use the throwing `decode` form.
+    ///
+    /// - Throws: `DecodingError` if a required field is missing or a field has the
+    ///   wrong type.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.formatVersion = try container.decode(Int.self, forKey: .formatVersion)

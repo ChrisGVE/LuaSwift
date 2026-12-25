@@ -15,7 +15,7 @@ The sections below are about the Swift API. They do not cover the functions that
 ## Stability Tiers
 
 - **Stable**: Will not change without a major version bump and deprecation period. This is every public API that is not marked as provisional or experimental.
-- **Provisional**: May change in minor versions. Documented as such in DocC. At present this is the plot module, which its page calls experimental: <doc:PlotModule>.
+- **Provisional**: May change in minor versions. Documented as such in DocC. The plot module is experimental, and may change in any version.
 
 ## Deprecation Policy
 

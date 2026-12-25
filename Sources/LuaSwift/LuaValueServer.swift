@@ -261,7 +261,9 @@ public extension LuaValueServer {
         return false
     }
 
-    /// Default implementation: throws read-only error.
+    /// Default implementation: refuses every write.
+    ///
+    /// - Throws: ``LuaError/readOnlyAccess(path:)``, always.
     func write(path: [String], value: LuaValue) throws {
         throw LuaError.readOnlyAccess(path: "\(namespace).\(path.joined(separator: "."))")
     }
